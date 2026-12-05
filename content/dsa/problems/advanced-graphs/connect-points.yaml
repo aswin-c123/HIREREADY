@@ -1,0 +1,73 @@
+slug: connect-points
+title: Cheapest way to connect every point
+topic: advanced-graphs
+difficulty: medium
+order: 2
+arena: true
+tags: [graph, minimum spanning tree, prim, union find]
+function:
+  name: minCostConnectPoints
+  params: [{ name: points, type: "list[list[int]]" }]
+  returns: int
+description: |
+  `points[i] = [x, y]` are points on a plane. Joining two points costs their Manhattan distance,
+  `|x1 - x2| + |y1 - y2|`.
+
+  Return the minimum total cost to connect every point, so that any two points are joined by
+  exactly one path.
+constraints: |
+  - `1 <= points.length <= 1000`
+  - `-10^6 <= x, y <= 10^6`, all points distinct
+hints:
+  - Connecting everything as cheaply as possible is a minimum spanning tree over the complete graph of points.
+  - With every pair connected, Prim's algorithm on an array (O(n^2), no heap) is the simplest fast choice. Kruskal over all pairs also works.
+starter: |
+  class Solution:
+      def minCostConnectPoints(self, points: List[List[int]]) -> int:
+          pass
+reference: |
+  class Solution:
+      def minCostConnectPoints(self, points):
+          n = len(points)
+          inf = float("inf")
+          dist = [inf] * n
+          dist[0] = 0
+          used = [False] * n
+          total = 0
+          for _ in range(n):
+              u = min((d, i) for i, d in enumerate(dist) if not used[i])[1]
+              used[u] = True
+              total += dist[u]
+              ux, uy = points[u]
+              for v in range(n):
+                  if not used[v]:
+                      d = abs(ux - points[v][0]) + abs(uy - points[v][1])
+                      if d < dist[v]:
+                          dist[v] = d
+          return total
+examples:
+  - input: { points: [[0, 0], [2, 2], [3, 10], [5, 2], [7, 0]] }
+    expected: 20
+  - input: { points: [[3, 12], [-2, 5], [-4, 1]] }
+    expected: 18
+tests:
+  - input: { points: [[0, 0]] }
+  - input: { points: [[0, 0], [1, 1]] }
+  - input: { points: [[-1000000, -1000000], [1000000, 1000000]] }
+generators:
+  - group: random
+    seeds: [1, 2, 3, 4]
+    code: |
+      def gen(rng):
+          out = []
+          for _ in range(3):
+              pts = list({(rng.randint(-20, 20), rng.randint(-20, 20)) for _ in range(rng.randint(1, 30))})
+              out.append({"points": [list(p) for p in pts]})
+          return out
+  - group: stress
+    stress: true
+    seeds: [2]
+    code: |
+      def gen(rng):
+          pts = list({(rng.randint(-10**6, 10**6), rng.randint(-10**6, 10**6)) for _ in range(1000)})
+          return [{"points": [list(p) for p in pts]}]

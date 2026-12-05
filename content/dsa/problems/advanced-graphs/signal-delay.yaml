@@ -1,0 +1,85 @@
+slug: signal-delay
+title: Time for a signal to reach every node
+topic: advanced-graphs
+difficulty: medium
+order: 1
+arena: true
+tags: [graph, shortest path, dijkstra, heap]
+function:
+  name: networkDelayTime
+  params: [{ name: times, type: "list[list[int]]" }, { name: n, type: int }, { name: k, type: int }]
+  returns: int
+description: |
+  A network has `n` nodes labelled `1` to `n`. Each `times[i] = [u, v, w]` is a directed link: a
+  signal sent from `u` reaches `v` after `w` time units.
+
+  A signal starts at node `k`. Return how long it takes until every node has received it, or `-1`
+  if some node never does.
+constraints: |
+  - `1 <= k <= n <= 100`
+  - `1 <= times.length <= 6000`, `0 <= w <= 100`
+  - Every `(u, v)` pair appears at most once, and `u != v`.
+hints:
+  - Every node receives the signal at its shortest-path distance from `k`. The answer is the largest of those distances.
+  - All weights are non-negative, so Dijkstra's algorithm with a min-heap finds every distance.
+starter: |
+  class Solution:
+      def networkDelayTime(self, times: List[List[int]], n: int, k: int) -> int:
+          pass
+reference: |
+  import heapq
+
+  class Solution:
+      def networkDelayTime(self, times, n, k):
+          adj = [[] for _ in range(n + 1)]
+          for u, v, w in times:
+              adj[u].append((v, w))
+          dist = {}
+          heap = [(0, k)]
+          while heap:
+              d, u = heapq.heappop(heap)
+              if u in dist:
+                  continue
+              dist[u] = d
+              for v, w in adj[u]:
+                  if v not in dist:
+                      heapq.heappush(heap, (d + w, v))
+          return max(dist.values()) if len(dist) == n else -1
+examples:
+  - input: { times: [[2, 1, 1], [2, 3, 1], [3, 4, 1]], n: 4, k: 2 }
+    expected: 2
+  - input: { times: [[1, 2, 1]], n: 2, k: 1 }
+    expected: 1
+  - input: { times: [[1, 2, 1]], n: 2, k: 2 }
+    expected: -1
+tests:
+  - input: { times: [[1, 2, 0]], n: 2, k: 1 }
+  - input: { times: [[1, 2, 5], [1, 3, 1], [3, 2, 1]], n: 3, k: 1 }
+  - input: { times: [[2, 1, 3]], n: 3, k: 2 }
+generators:
+  - group: random
+    seeds: [1, 2, 3, 4]
+    code: |
+      def gen(rng):
+          out = []
+          for _ in range(3):
+              n = rng.randint(2, 12)
+              edges = {(1, 2): rng.randint(0, 20)}  # at least one link
+              for _ in range(rng.randint(0, 40)):
+                  u, v = rng.randint(1, n), rng.randint(1, n)
+                  if u != v:
+                      edges[(u, v)] = rng.randint(0, 20)
+              times = [[u, v, w] for (u, v), w in edges.items()]
+              out.append({"times": times, "n": n, "k": rng.randint(1, n)})
+          return out
+  - group: stress
+    stress: true
+    seeds: [5]
+    code: |
+      def gen(rng):
+          edges = {}
+          while len(edges) < 6000:
+              u, v = rng.randint(1, 100), rng.randint(1, 100)
+              if u != v:
+                  edges[(u, v)] = rng.randint(0, 100)
+          return [{"times": [[u, v, w] for (u, v), w in edges.items()], "n": 100, "k": 1}]
