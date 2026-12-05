@@ -1,0 +1,92 @@
+slug: wildcard-dictionary
+title: Dictionary with wildcard search
+topic: tries
+difficulty: medium
+order: 3
+arena: false
+kind: design
+tags: [trie, design, depth-first search]
+class: WordDictionary
+methods:
+  - { name: __init__, params: [] }
+  - { name: addWord, params: [{ name: word, type: str }], returns: None }
+  - { name: search, params: [{ name: word, type: str }], returns: bool }
+description: |
+  Design a dictionary of words where a search pattern may contain `.` to match any single letter.
+
+  - `WordDictionary()` creates an empty dictionary.
+  - `addWord(word)` adds `word`.
+  - `search(word)` returns `true` if some added word matches `word`, where each `.` matches any
+    one letter.
+
+  Each test is a sequence of calls.
+constraints: |
+  - `1 <= word.length <= 25`
+  - Added words hold lowercase letters; search patterns hold lowercase letters and at most 2 dots.
+  - At most `10^4` calls in total.
+hints:
+  - Store the words in a trie. A pattern without dots is an ordinary trie lookup.
+  - At a `.`, try every child of the current node with a recursive search on the rest of the pattern.
+starter: |
+  class WordDictionary:
+      def __init__(self):
+          pass
+
+      def addWord(self, word: str) -> None:
+          pass
+
+      def search(self, word: str) -> bool:
+          pass
+reference: |
+  class WordDictionary:
+      def __init__(self):
+          self.root = {}
+
+      def addWord(self, word):
+          node = self.root
+          for ch in word:
+              node = node.setdefault(ch, {})
+          node["$"] = True
+
+      def search(self, word):
+          def dfs(node, i):
+              if i == len(word):
+                  return "$" in node
+              ch = word[i]
+              if ch == ".":
+                  return any(dfs(child, i + 1) for key, child in node.items() if key != "$")
+              child = node.get(ch)
+              return child is not None and dfs(child, i + 1)
+          return dfs(self.root, 0)
+examples:
+  - input:
+      ops: [WordDictionary, addWord, addWord, addWord, search, search, search, search]
+      args: [[], [bad], [dad], [mad], [pad], [bad], [.ad], [b..]]
+    expected: [null, null, null, null, false, true, true, true]
+  - input:
+      ops: [WordDictionary, addWord, search, search]
+      args: [[], [a], [.], [..]]
+    expected: [null, null, true, false]
+tests:
+  - input: { ops: [WordDictionary, search], args: [[], [.]] }
+  - input: { ops: [WordDictionary, addWord, addWord, search, search], args: [[], [ab], [abc], [a.], [a.c.]] }
+  - input: { ops: [WordDictionary, addWord, search], args: [[], [xyz], [x.z]] }
+generators:
+  - group: random
+    seeds: [1, 2, 3, 4]
+    code: |
+      def gen(rng):
+          out = []
+          for _ in range(3):
+              ops, args = ["WordDictionary"], [[]]
+              for _ in range(rng.randint(3, 40)):
+                  w = "".join(rng.choice("abc") for _ in range(rng.randint(1, 4)))
+                  if rng.random() < 0.5:
+                      ops.append("addWord"); args.append([w])
+                  else:
+                      w = list(w)
+                      for i in rng.sample(range(len(w)), min(len(w), rng.randint(0, 2))):
+                          w[i] = "."
+                      ops.append("search"); args.append(["".join(w)])
+              out.append({"ops": ops, "args": args})
+          return out

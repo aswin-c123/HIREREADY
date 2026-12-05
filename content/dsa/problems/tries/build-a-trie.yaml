@@ -1,0 +1,105 @@
+slug: build-a-trie
+title: Build a prefix tree
+topic: tries
+difficulty: medium
+order: 2
+arena: false
+kind: design
+tags: [trie, design, string]
+class: Trie
+methods:
+  - { name: __init__, params: [] }
+  - { name: insert, params: [{ name: word, type: str }], returns: None }
+  - { name: search, params: [{ name: word, type: str }], returns: bool }
+  - { name: startsWith, params: [{ name: prefix, type: str }], returns: bool }
+description: |
+  A trie (prefix tree) stores words so that lookups by prefix are fast. Implement the class `Trie`:
+
+  - `Trie()` creates an empty trie.
+  - `insert(word)` adds `word`.
+  - `search(word)` returns `true` if `word` was inserted before.
+  - `startsWith(prefix)` returns `true` if some inserted word starts with `prefix`.
+
+  Each test is a sequence of calls.
+constraints: |
+  - `1 <= word.length, prefix.length <= 2000`, lowercase English letters
+  - At most `3 * 10^4` calls in total.
+hints:
+  - Each node maps a letter to a child node. A word is a path from the root.
+  - Mark the node where a word ends. `search` needs that mark on the last node, `startsWith` only needs the path to exist.
+starter: |
+  class Trie:
+      def __init__(self):
+          pass
+
+      def insert(self, word: str) -> None:
+          pass
+
+      def search(self, word: str) -> bool:
+          pass
+
+      def startsWith(self, prefix: str) -> bool:
+          pass
+reference: |
+  class Trie:
+      def __init__(self):
+          self.root = {}
+
+      def _walk(self, s):
+          node = self.root
+          for ch in s:
+              node = node.get(ch)
+              if node is None:
+                  return None
+          return node
+
+      def insert(self, word):
+          node = self.root
+          for ch in word:
+              node = node.setdefault(ch, {})
+          node["$"] = True
+
+      def search(self, word):
+          node = self._walk(word)
+          return node is not None and "$" in node
+
+      def startsWith(self, prefix):
+          return self._walk(prefix) is not None
+examples:
+  - input:
+      ops: [Trie, insert, search, search, startsWith, insert, search]
+      args: [[], [apple], [apple], [app], [app], [app], [app]]
+    expected: [null, null, true, false, true, null, true]
+    explanation: '"app" is only a prefix until it is inserted as a word.'
+  - input:
+      ops: [Trie, search, startsWith]
+      args: [[], [a], [a]]
+    expected: [null, false, false]
+tests:
+  - input: { ops: [Trie, insert, insert, search, search, startsWith], args: [[], [ab], [abc], [ab], [abcd], [abcd]] }
+  - input: { ops: [Trie, insert, startsWith, search], args: [[], [z], [z], [z]] }
+  - input: { ops: [Trie, insert, insert, search], args: [[], [car], [car], [car]] }
+generators:
+  - group: random
+    seeds: [1, 2, 3, 4]
+    code: |
+      def gen(rng):
+          out = []
+          for _ in range(3):
+              ops, args = ["Trie"], [[]]
+              for _ in range(rng.randint(3, 40)):
+                  w = "".join(rng.choice("abc") for _ in range(rng.randint(1, 4)))
+                  op = rng.choice(["insert", "search", "startsWith"])
+                  ops.append(op); args.append([w])
+              out.append({"ops": ops, "args": args})
+          return out
+  - group: stress
+    stress: true
+    seeds: [5]
+    code: |
+      def gen(rng):
+          ops, args = ["Trie"], [[]]
+          for _ in range(5000):
+              w = "".join(rng.choice("abcdefghij") for _ in range(rng.randint(1, 30)))
+              ops.append(rng.choice(["insert", "search", "startsWith"])); args.append([w])
+          return [{"ops": ops, "args": args}]

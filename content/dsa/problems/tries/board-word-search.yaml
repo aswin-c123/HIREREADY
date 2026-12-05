@@ -1,0 +1,94 @@
+slug: board-word-search
+title: Find words on a letter board
+topic: tries
+difficulty: hard
+order: 4
+arena: false
+comparator: unordered
+tags: [trie, backtracking, matrix]
+function:
+  name: findWords
+  params: [{ name: board, type: "list[list[str]]" }, { name: words, type: "list[str]" }]
+  returns: "list[str]"
+description: |
+  `board` is a grid of single lowercase letters. A word can be traced on the board through letters
+  that are horizontally or vertically adjacent, using each cell at most once per word.
+
+  Return every word from `words` that can be traced, in any order, each listed once.
+constraints: |
+  - `1 <= rows, cols <= 12`
+  - `1 <= words.length <= 3 * 10^4`, `1 <= words[i].length <= 10`
+  - Letters are lowercase English; the words are distinct.
+hints:
+  - Searching the board once per word repeats a lot of work. Put all the words in a trie instead.
+  - Run one depth-first search from every cell, walking the trie in step with the board. Stop as soon as the trie has no child for the next letter, and remove found words so they are reported once.
+starter: |
+  class Solution:
+      def findWords(self, board: List[List[str]], words: List[str]) -> List[str]:
+          pass
+reference: |
+  class Solution:
+      def findWords(self, board, words):
+          root = {}
+          for w in words:
+              node = root
+              for ch in w:
+                  node = node.setdefault(ch, {})
+              node["$"] = w
+          rows, cols = len(board), len(board[0])
+          found = []
+
+          def dfs(r, c, parent):
+              ch = board[r][c]
+              node = parent.get(ch)
+              if node is None:
+                  return
+              if "$" in node:
+                  found.append(node.pop("$"))
+              board[r][c] = "#"
+              for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                  nr, nc = r + dr, c + dc
+                  if 0 <= nr < rows and 0 <= nc < cols and board[nr][nc] != "#":
+                      dfs(nr, nc, node)
+              board[r][c] = ch
+              if not node:
+                  parent.pop(ch)
+
+          for r in range(rows):
+              for c in range(cols):
+                  dfs(r, c, root)
+          return found
+examples:
+  - input:
+      board: [[o, a, a, n], [e, t, a, e], [i, h, k, r], [i, f, l, v]]
+      words: [oath, pea, eat, rain]
+    expected: [eat, oath]
+  - input:
+      board: [[a, b], [c, d]]
+      words: [abcb]
+    expected: []
+    explanation: "Tracing abcb would need the b cell twice."
+tests:
+  - input: { board: [[a]], words: [a, b] }
+  - input: { board: [[a, a]], words: [aaa, aa] }
+  - input: { board: [[a, b], [c, d]], words: [abdc, acdb, ab, dcba, ad] }
+generators:
+  - group: random
+    seeds: [1, 2, 3, 4]
+    code: |
+      def gen(rng):
+          out = []
+          for _ in range(3):
+              r, c = rng.randint(1, 5), rng.randint(1, 5)
+              board = [[rng.choice("abcd") for _ in range(c)] for _ in range(r)]
+              words = list({"".join(rng.choice("abcd") for _ in range(rng.randint(1, 5))) for _ in range(rng.randint(1, 20))})
+              out.append({"board": board, "words": words})
+          return out
+  - group: stress
+    stress: true
+    seeds: [3]
+    code: |
+      def gen(rng):
+          board = [[rng.choice("abcde") for _ in range(12)] for _ in range(12)]
+          words = list({"".join(rng.choice("abcde") for _ in range(rng.randint(1, 10))) for _ in range(3000)})
+          return [{"board": board, "words": words}]

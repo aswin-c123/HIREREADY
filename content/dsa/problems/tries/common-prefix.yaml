@@ -1,0 +1,53 @@
+slug: common-prefix
+title: Longest common prefix
+topic: tries
+difficulty: easy
+order: 1
+arena: true
+tags: [string, trie]
+function:
+  name: longestCommonPrefix
+  params: [{ name: strs, type: "list[str]" }]
+  returns: str
+description: |
+  Given a list of words `strs`, return the longest string that every word starts with. If the words
+  share no prefix, return `""`.
+constraints: |
+  - `1 <= strs.length <= 200`
+  - `0 <= strs[i].length <= 200`, lowercase English letters
+hints:
+  - The common prefix can be no longer than the shortest word.
+  - Compare the words column by column and stop at the first column where they disagree. In a trie, the prefix is the path from the root while each node has exactly one child and no word ends there.
+starter: |
+  class Solution:
+      def longestCommonPrefix(self, strs: List[str]) -> str:
+          pass
+reference: |
+  class Solution:
+      def longestCommonPrefix(self, strs):
+          first = min(strs, key=len)
+          for i, ch in enumerate(first):
+              if any(w[i] != ch for w in strs):
+                  return first[:i]
+          return first
+examples:
+  - input: { strs: [flower, flow, flight] }
+    expected: fl
+  - input: { strs: [dog, racecar, car] }
+    expected: ""
+tests:
+  - input: { strs: [alone] }
+  - input: { strs: ["", abc] }
+  - input: { strs: [ab, ab, ab] }
+  - input: { strs: [abc, ab, a] }
+generators:
+  - group: random
+    seeds: [1, 2, 3, 4]
+    code: |
+      def gen(rng):
+          out = []
+          for _ in range(3):
+              stem = "".join(rng.choice("ab") for _ in range(rng.randint(0, 6)))
+              strs = [stem + "".join(rng.choice("abc") for _ in range(rng.randint(0, 5))) for _ in range(rng.randint(1, 8))]
+              out.append({"strs": strs})
+          return out
