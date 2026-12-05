@@ -109,7 +109,7 @@ a { color: inherit; text-decoration: none; }
 .edge { fill: none; stroke: var(--color-rule-2); stroke-width: 1.5; }
 .edge.done { stroke: var(--color-muted); }
 
-.field { display: flex; flex-direction: column; gap: 6px; }
+.field { display: flex; flex-direction: column; gap: 8px; }
 .field label { font-size: 14px; color: var(--color-ink-2); }
 .input { font: inherit; min-height: 44px; padding: 0 12px; background: var(--color-deep); color: var(--color-ink); border: 1px solid var(--color-rule-2); border-radius: var(--radius-control); transition: border-color var(--dur-micro) var(--ease-out); }
 .input:hover { border-color: var(--color-muted); }
@@ -118,8 +118,8 @@ a { color: inherit; text-decoration: none; }
 textarea.input { padding: 12px; min-height: 112px; resize: vertical; }
 
 .prose-q p { margin: 0 0 16px; }
-.prose-q code { font-family: var(--font-mono); font-size: .92em; background: var(--color-paper-3); border-radius: 4px; padding: 1px 5px; }
-.prose-q ul { margin: 0; padding-left: 20px; color: var(--color-ink-2); }
+.prose-q code { font-family: var(--font-mono); font-size: .92em; background: var(--color-paper-3); border-radius: 4px; padding: 0 4px; }
+.prose-q ul { margin: 0; padding-left: 20px; color: var(--color-ink-2); list-style: disc; }
 .prose-q li { margin-bottom: 4px; }
 
 @keyframes spin { to { transform: rotate(360deg); } }

@@ -19,6 +19,8 @@ async function fetchToken(): Promise<string> {
   const res = await fetch("/api/token", { cache: "no-store" });
   if (res.status === 401) {
     cached = null;
+    // a full navigation on purpose: the session is gone, so drop all client state
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.assign(`/signin?next=${encodeURIComponent(location.pathname + location.search)}`);
     throw new ApiError(401, "unauthenticated", "Sign in to continue");
   }

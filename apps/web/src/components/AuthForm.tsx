@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useState } from "react";
+import { useActionState } from "react";
 import type { FormState } from "@/app/(auth)/actions";
 import { LogoMark } from "./Logo";
 
@@ -13,10 +13,6 @@ type Props = {
 
 export function AuthForm({ mode, action, next }: Props) {
   const [state, formAction, pending] = useActionState(action, {});
-  const [tz, setTz] = useState("UTC");
-  useEffect(() => {
-    setTz(Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
-  }, []);
   const reg = mode === "register";
   const f = state.fields ?? {};
 
@@ -44,9 +40,15 @@ export function AuthForm({ mode, action, next }: Props) {
           <span style={{ flex: 1, height: 1, background: "var(--color-rule)" }} />
         </div>
 
-        <form action={formAction} noValidate style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+        <form
+          action={formAction}
+          onSubmit={(e) => {
+            const tz = e.currentTarget.elements.namedItem("timezone");
+            if (tz instanceof HTMLInputElement) tz.value = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+          }}
+          noValidate style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           {next && <input type="hidden" name="next" value={next} />}
-          {reg && <input type="hidden" name="timezone" value={tz} />}
+          {reg && <input type="hidden" name="timezone" defaultValue="UTC" />}
           {reg && (
             <div className="field">
               <label htmlFor="name">Name</label>
