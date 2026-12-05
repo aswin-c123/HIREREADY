@@ -1,0 +1,117 @@
+slug: min-stack
+title: Stack with constant-time minimum
+topic: stack
+difficulty: medium
+order: 2
+arena: false
+kind: design
+tags: [stack, design]
+class: MinStack
+methods:
+  - { name: __init__, params: [] }
+  - { name: push, params: [{ name: val, type: int }], returns: None }
+  - { name: pop, params: [], returns: None }
+  - { name: top, params: [], returns: int }
+  - { name: getMin, params: [], returns: int }
+description: |
+  Design a stack that also returns its smallest element, with every operation in O(1) time.
+
+  Implement the class `MinStack`:
+
+  - `MinStack()` creates an empty stack.
+  - `push(val)` puts `val` on top of the stack.
+  - `pop()` removes the top element.
+  - `top()` returns the top element.
+  - `getMin()` returns the smallest element in the stack.
+
+  Each test is a sequence of calls. `ops` names the calls and `args` holds the arguments of each
+  one; the expected output lists what each call returns, with `null` for calls that return nothing.
+constraints: |
+  - `-2^31 <= val <= 2^31 - 1`
+  - `pop`, `top` and `getMin` are only called on a non-empty stack.
+  - At most `3 * 10^4` calls in total.
+hints:
+  - Keeping only one "current minimum" breaks when that element is popped. What would you need to know about the minimum at every depth of the stack?
+  - Store a pair with each element, the value and the minimum of the stack at the moment it was pushed. The top pair always holds the current minimum.
+starter: |
+  class MinStack:
+      def __init__(self):
+          pass
+
+      def push(self, val: int) -> None:
+          pass
+
+      def pop(self) -> None:
+          pass
+
+      def top(self) -> int:
+          pass
+
+      def getMin(self) -> int:
+          pass
+reference: |
+  class MinStack:
+      def __init__(self):
+          self.items = []
+
+      def push(self, val):
+          low = min(val, self.items[-1][1]) if self.items else val
+          self.items.append((val, low))
+
+      def pop(self):
+          self.items.pop()
+
+      def top(self):
+          return self.items[-1][0]
+
+      def getMin(self):
+          return self.items[-1][1]
+examples:
+  - input:
+      ops: [MinStack, push, push, push, getMin, pop, top, getMin]
+      args: [[], [-2], [0], [-3], [], [], [], []]
+    expected: [null, null, null, null, -3, null, 0, -2]
+    explanation: "After pushing -2, 0 and -3 the minimum is -3. Popping -3 leaves 0 on top and -2 as the minimum."
+  - input:
+      ops: [MinStack, push, getMin, push, getMin, pop, getMin]
+      args: [[], [5], [], [5], [], [], []]
+    expected: [null, null, 5, null, 5, null, 5]
+    explanation: "Duplicates of the minimum must survive a pop."
+tests:
+  - input: { ops: [MinStack, push, top, getMin], args: [[], [7], [], []] }
+  - input: { ops: [MinStack, push, push, pop, getMin, top], args: [[], [1], [2], [], [], []] }
+  - input: { ops: [MinStack, push, push, push, pop, pop, getMin], args: [[], [3], [2], [1], [], [], []] }
+  - input: { ops: [MinStack, push, push, getMin], args: [[], [-2147483648], [2147483647], []] }
+generators:
+  - group: random
+    seeds: [1, 2, 3, 4]
+    code: |
+      def gen(rng):
+          out = []
+          for _ in range(3):
+              ops, args, size = ["MinStack"], [[]], 0
+              for _ in range(rng.randint(5, 60)):
+                  choice = rng.random()
+                  if size == 0 or choice < 0.45:
+                      ops.append("push"); args.append([rng.randint(-50, 50)]); size += 1
+                  elif choice < 0.65:
+                      ops.append("pop"); args.append([]); size -= 1
+                  elif choice < 0.8:
+                      ops.append("top"); args.append([])
+                  else:
+                      ops.append("getMin"); args.append([])
+              out.append({"ops": ops, "args": args})
+          return out
+  - group: stress
+    stress: true
+    seeds: [5]
+    code: |
+      def gen(rng):
+          ops, args = ["MinStack"], [[]]
+          for i in range(7000):
+              ops.append("push"); args.append([10000 - i])
+              ops.append("getMin"); args.append([])
+          for _ in range(6999):
+              ops.append("pop"); args.append([])
+              ops.append("getMin"); args.append([])
+          return [{"ops": ops, "args": args}]

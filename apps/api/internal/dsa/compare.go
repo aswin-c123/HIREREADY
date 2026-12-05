@@ -8,10 +8,11 @@ import (
 )
 
 // Equal compares an expected and an actual JSON value under a problem's comparator:
-//   exact          deep equality (numbers compared by value, so 1 == 1.0)
-//   float          numbers within 1e-5, absolute or relative
-//   unordered      the top-level list in any order
-//   unordered_deep every list, at every depth, in any order
+//
+//	exact          deep equality (numbers compared by value, so 1 == 1.0)
+//	float          numbers within 1e-5, absolute or relative
+//	unordered      the top-level list in any order
+//	unordered_deep every list, at every depth, in any order
 func Equal(expected, got json.RawMessage, mode string) bool {
 	e, err1 := decode(expected)
 	g, err2 := decode(got)

@@ -18,3 +18,13 @@ Tests:
 
 Adding a problem: copy a file under `content/dsa/problems/`, edit it and run the seed. The seed refuses
 the whole import if any problem fails validation or if a hand-written `expected` disagrees with the reference.
+
+## Problem kinds
+
+- **function** (default): one method on `class Solution`, declared under `function:` with `name`, `params`
+  and `returns`. Each test input is an object of parameters, for example `{nums: [1, 2], target: 3}`.
+- **design**: a class with state (min stack, LRU cache, trie). Set `kind: design`, `class:` and `methods:`
+  (include `__init__` if the constructor takes arguments; use `returns: None` for methods that return
+  nothing). Each test input is a call sequence, `{ops: [MinStack, push, getMin], args: [[], [3], []]}`; the
+  first op constructs the object and the output is the list of return values, `null` for the constructor and
+  for `None` returns. Use the `exact` (or `float`) comparator. See `content/dsa/problems/stack/min-stack.yaml`.

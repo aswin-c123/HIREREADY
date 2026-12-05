@@ -10,7 +10,10 @@ import { api, ApiError } from "@/lib/api";
 import { ago, difficultyLabel, verdictLabel } from "@/lib/format";
 import { useApi } from "@/lib/useApi";
 
-type Spec = { name: string; params: { name: string; type: string }[]; returns: string };
+type Param = { name: string; type: string };
+// A function problem has name, params and returns. A design problem has a
+// class and methods, and each test is a call sequence {ops, args}.
+type Spec = { kind?: "design"; name?: string; params?: Param[]; returns?: string; class?: string; methods?: { name: string; params: Param[] }[] };
 type Problem = {
   slug: string; title: string; difficulty: string; tags: string[];
   topic: { slug: string; name: string }; position: number; in_topic: number;
@@ -25,7 +28,28 @@ type Sub = { id: string; status: string; passed: number; total: number; runtime_
 
 const show = (v: unknown) => JSON.stringify(v);
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const argsLine = (spec: Spec, input: Record<string, unknown> = {}) => spec.params.map((p) => `${p.name} = ${show(input[p.name])}`).join(", ");
+const isDesign = (spec: Spec) => spec.kind === "design";
+type Calls = { ops: string[]; args: unknown[][] };
+const callText = (op: string, args: unknown[] = []) => `${op}(${args.map(show).join(", ")})`;
+/** One test input as text: "nums = [1,2], target = 3" or "MinStack(), push(1), getMin()". */
+const inputText = (spec: Spec, input: Record<string, unknown> = {}) => {
+  if (isDesign(spec)) {
+    const { ops = [], args = [] } = input as Partial<Calls>;
+    return ops.map((op, i) => callText(op, args[i])).join(", ");
+  }
+  return (spec.params ?? []).map((p) => `${p.name} = ${show(input[p.name])}`).join(", ");
+};
+/** For a design case, the first call whose return value differs. */
+const firstDiff = (input: Record<string, unknown> | undefined, expected: unknown, output: unknown) => {
+  if (!input || !Array.isArray(expected) || !Array.isArray(output)) return null;
+  const { ops = [], args = [] } = input as Partial<Calls>;
+  for (let i = 0; i < Math.max(expected.length, output.length); i++) {
+    if (show(expected[i]) !== show(output[i])) {
+      return `First difference at call ${i + 1}, ${callText(ops[i] ?? "?", args[i])}: expected ${show(expected[i])}, got ${show(output[i])}`;
+    }
+  }
+  return null;
+};
 
 export function Workspace({ slug }: { slug: string }) {
   const { data: p, error, reload } = useApi<Problem>(`/problems/${slug}`);
@@ -103,10 +127,17 @@ function Loaded({ p }: { p: Problem }) {
         return null;
       }
       const isObj = v !== null && typeof v === "object" && !Array.isArray(v);
-      if (isObj && p.spec.params.every((pr) => pr.name in (v as object))) out.push(v as Record<string, unknown>);
-      else if (p.spec.params.length === 1) out.push({ [p.spec.params[0].name]: v });
+      const params = p.spec.params ?? [];
+      if (isDesign(p.spec)) {
+        if (isObj && Array.isArray((v as Calls).ops) && Array.isArray((v as Calls).args)) out.push(v as Record<string, unknown>);
+        else {
+          setCustomErr(`Line ${i + 1} needs {"ops": ["${p.spec.class}", ...], "args": [[], ...]}.`);
+          return null;
+        }
+      } else if (isObj && params.every((pr) => pr.name in (v as object))) out.push(v as Record<string, unknown>);
+      else if (params.length === 1) out.push({ [params[0].name]: v });
       else {
-        setCustomErr(`Line ${i + 1} needs every parameter: ${p.spec.params.map((x) => x.name).join(", ")}.`);
+        setCustomErr(`Line ${i + 1} needs every parameter: ${params.map((x) => x.name).join(", ")}.`);
         return null;
       }
     }
@@ -116,7 +147,7 @@ function Loaded({ p }: { p: Problem }) {
     }
     setCustomErr(null);
     return out;
-  }, [custom, p.spec.params]);
+  }, [custom, p.spec]);
 
   const execute = useCallback(
     async (kind: "run" | "submit") => {
@@ -258,7 +289,7 @@ function Loaded({ p }: { p: Problem }) {
                 {p.examples.map((ex, i) => (
                   <div key={i}>
                     <h2 style={{ fontSize: 15, margin: "20px 0 8px" }}>Example {i + 1}</h2>
-                    <pre className="code"><code>{`Input:  ${argsLine(p.spec, ex.input)}\nOutput: ${show(ex.expected)}${ex.explanation ? `\nReason: ${ex.explanation.replace(/`/g, "")}` : ""}`}</code></pre>
+                    <pre className="code"><code>{`${isDesign(p.spec) ? "Calls: " : "Input: "} ${inputText(p.spec, ex.input)}\nOutput: ${show(ex.expected)}${ex.explanation ? `\nReason: ${ex.explanation.replace(/`/g, "")}` : ""}`}</code></pre>
                   </div>
                 ))}
                 <h2 style={{ fontSize: 15, margin: "20px 0 8px" }}>Constraints</h2>
@@ -342,7 +373,7 @@ function Loaded({ p }: { p: Problem }) {
                   {p.examples.map((ex, i) => (
                     <div key={i} style={{ flex: "1 1 160px", minWidth: 0 }}>
                       <div className="muted" style={{ fontSize: 13, marginBottom: 4 }}>Case {i + 1}</div>
-                      <pre className="code"><code>{argsLine(p.spec, ex.input)}</code></pre>
+                      <pre className="code"><code>{inputText(p.spec, ex.input)}</code></pre>
                     </div>
                   ))}
                 </div>
@@ -357,7 +388,7 @@ function Loaded({ p }: { p: Problem }) {
                     className="input mono"
                     value={custom}
                     onChange={(e) => setCustom(e.target.value)}
-                    placeholder={p.spec.params.length === 1 ? show(p.examples[0]?.input[p.spec.params[0].name]) : show(p.examples[0]?.input)}
+                    placeholder={!isDesign(p.spec) && p.spec.params?.length === 1 ? show(p.examples[0]?.input[p.spec.params[0].name]) : show(p.examples[0]?.input)}
                     aria-invalid={!!customErr}
                     aria-describedby={customErr ? "custom-err" : undefined}
                     spellCheck={false}
@@ -366,7 +397,7 @@ function Loaded({ p }: { p: Problem }) {
                   {customErr && <p id="custom-err" className="bad" style={{ fontSize: 13, marginTop: 6 }}>{customErr}</p>}
                 </>
               )}
-              {btab === "result" && <ResultView busy={busy} result={result} solved={solved} topic={p.topic} />}
+              {btab === "result" && <ResultView busy={busy} result={result} solved={solved} topic={p.topic} spec={p.spec} />}
             </div>
           </div>
         </section>
@@ -405,7 +436,7 @@ function Tabs<T extends string>({ label, value, onChange, items }: { label: stri
   );
 }
 
-function ResultView({ busy, result, solved, topic }: { busy: null | "run" | "submit"; result: Result | null; solved: boolean; topic: { slug: string; name: string } }) {
+function ResultView({ busy, result, solved, topic, spec }: { busy: null | "run" | "submit"; result: Result | null; solved: boolean; topic: { slug: string; name: string }; spec: Spec }) {
   if (busy) return <Loading label={busy === "run" ? "Running the sample cases" : "Judging every test"} />;
   if (!result) return <p className="muted">Run tests the sample cases. Submit judges every hidden test</p>;
   if (result.kind === "error") return <p className="bad" role="alert">{result.message}</p>;
@@ -447,11 +478,12 @@ function ResultView({ busy, result, solved, topic }: { busy: null | "run" | "sub
                 <p className="muted" style={{ fontSize: 14 }}>{c.error ?? "Hidden tests do not show their input."}</p>
               ) : (
                 <pre className="code"><code>
-                  {`Input:    ${c.input ? Object.entries(c.input).map(([k, val]) => `${k} = ${show(val)}`).join(", ") : ""}\n`}
+                  {`${isDesign(spec) ? "Calls:   " : "Input:   "} ${inputText(spec, c.input)}\n`}
                   {c.expected !== undefined && `Expected: ${show(c.expected)}\n`}
                   {c.output !== undefined && `Output:   ${show(c.output)}\n`}
                   {c.error && `Error:    ${c.error}\n`}
                   {c.stdout && `Printed:  ${c.stdout}`}
+                  {isDesign(spec) && c.status === "failed" && `\n${firstDiff(c.input, c.expected, c.output) ?? ""}`}
                 </code></pre>
               )}
             </div>

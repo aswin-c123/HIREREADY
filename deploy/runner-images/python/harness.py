@@ -13,7 +13,14 @@ Request:
    "inputs": [{param_name: json_value, ...}, ...]}
   {"mode": "generate", "token": str, "code": str, "seed": int}
 
-Types: int, float, str, bool, list[T], ListNode, TreeNode (level order, null for gaps).
+Design problems (a class with state) use a different spec and input shape:
+  spec:  {"kind": "design", "class": str,
+          "methods": [{"name": str, "params": [...], "returns": str}, ...]}
+  input: {"ops": ["ClassName", "method", ...], "args": [[...], [...], ...]}
+  The first op constructs the object (its output is null); each later op calls
+  a method. The case's output is the list of return values, one per op.
+
+Types: int, float, str, bool, None, list[T], ListNode, TreeNode (level order, null for gaps).
 """
 
 import io
@@ -157,8 +164,63 @@ def on_alarm(_signum, _frame):
     raise TimeLimit()
 
 
+def run_design(req, ns):
+    spec = req["spec"]
+    cname = spec["class"]
+    limit = max(50, int(req.get("time_limit_ms", 1000))) / 1000.0
+    signal.signal(signal.SIGALRM, on_alarm)
+    cls = ns.get(cname)
+    if not isinstance(cls, type):
+        return {"status": "compile_error", "error": f"Define a class named {cname}."}
+    methods = {m["name"]: m for m in spec.get("methods", [])}
+    init = methods.get("__init__", {"params": []})
+    results = []
+    for case in req.get("inputs", []):
+        buf = io.StringIO()
+        sys.stdout = buf
+        entry = {"status": "ok"}
+        call, op = 0, cname
+        try:
+            ops, args = case.get("ops") or [], case.get("args") or []
+            out = []
+            signal.setitimer(signal.ITIMER_REAL, limit)
+            t0 = time.perf_counter()
+            try:
+                obj = None
+                for call, (op, a) in enumerate(zip(ops, args)):
+                    if call == 0:
+                        obj = cls(*[decode(v, p["type"]) for v, p in zip(a, init["params"])])
+                        out.append(None)
+                        continue
+                    m = methods.get(op)
+                    if m is None or op.startswith("_"):
+                        raise AttributeError(f"{cname} has no method {op}")
+                    r = getattr(obj, op)(*[decode(v, p["type"]) for v, p in zip(a, m["params"])])
+                    out.append(encode(r, m.get("returns", "")))
+            finally:
+                elapsed = time.perf_counter() - t0
+                signal.setitimer(signal.ITIMER_REAL, 0)
+            entry["ms"] = round(elapsed * 1000, 2)
+            entry["output"] = out
+        except TimeLimit:
+            entry = {"status": "tle", "ms": round(limit * 1000, 2)}
+        except MemoryError:
+            entry = {"status": "mle", "error": "MemoryError"}
+        except Exception as exc:  # user code may raise anything
+            entry = {"status": "runtime_error", "error": f"call {call + 1}, {op}: {short_error(exc)}"[:500]}
+        finally:
+            sys.stdout = sys.__stdout__
+        captured = buf.getvalue()
+        if captured:
+            entry["stdout"] = captured[:MAX_CAPTURE]
+        results.append(entry)
+    return {"status": "ok", "results": results}
+
+
 def run(req, ns):
     spec = req["spec"]
+    if spec.get("kind") == "design":
+        return run_design(req, ns)
     params = spec.get("params", [])
     limit = max(50, int(req.get("time_limit_ms", 1000))) / 1000.0
     signal.signal(signal.SIGALRM, on_alarm)

@@ -40,7 +40,7 @@ test("solve a problem and see it on the roadmap and dashboard", async ({ page })
   await expect(page.getByRole("button", { name: /^Sliding window, 1 of 1 solved$/ })).toBeVisible();
 
   await page.getByRole("link", { name: "Dashboard" }).click();
-  await expect(page.getByText("1 of 6")).toBeVisible();
+  await expect(page.getByText(/^1 of \d+$/)).toBeVisible(); // DSA tile: 1 solved of the whole catalogue
   await expect(page.getByText("Based on DSA so far.", { exact: false })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Accepted, 20 of 20" })).toBeVisible();
 });

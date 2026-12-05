@@ -57,6 +57,12 @@ type fnSpec struct {
 	Returns string  `yaml:"returns" json:"returns"`
 }
 
+type method struct {
+	Name    string  `yaml:"name"`
+	Params  []param `yaml:"params"`
+	Returns string  `yaml:"returns"`
+}
+
 type example struct {
 	Input       map[string]any `yaml:"input"`
 	Expected    any            `yaml:"expected"`
@@ -81,7 +87,10 @@ type problem struct {
 	Comparator  string      `yaml:"comparator"`
 	Arena       bool        `yaml:"arena"`
 	Tags        []string    `yaml:"tags"`
+	Kind        string      `yaml:"kind"` // "" or "function", or "design"
 	Function    fnSpec      `yaml:"function"`
+	Class       string      `yaml:"class"`
+	Methods     []method    `yaml:"methods"`
 	Description string      `yaml:"description"`
 	Constraints string      `yaml:"constraints"`
 	Hints       []string    `yaml:"hints"`
@@ -228,7 +237,7 @@ func main() {
 	}
 
 	for _, p := range probs {
-		spec, _ := json.Marshal(p.Function)
+		spec, _ := json.Marshal(p.spec())
 		starter, _ := json.Marshal(map[string]string{"python": p.Starter})
 		pid, err := q.UpsertProblem(ctx, gen.UpsertProblemParams{
 			Slug: p.Slug, Title: p.Title, DsaTopicID: topicIDs[p.Topic], Difficulty: p.Difficulty,
@@ -288,24 +297,51 @@ func validate(p *problem, topics map[string]bool) []string {
 	if p.TimeLimitMs < 100 || p.TimeLimitMs > 5000 {
 		add("time_limit_ms must be 100 to 5000")
 	}
-	if !identRe.MatchString(p.Function.Name) {
-		add("function.name %q is not an identifier", p.Function.Name)
-	}
-	if len(p.Function.Params) == 0 {
-		add("function.params is empty")
-	}
-	names := map[string]bool{}
-	for _, pr := range p.Function.Params {
-		if !identRe.MatchString(pr.Name) {
-			add("param name %q is not an identifier", pr.Name)
+	switch p.Kind {
+	case "", "function":
+		p.Kind = ""
+		if !identRe.MatchString(p.Function.Name) {
+			add("function.name %q is not an identifier", p.Function.Name)
 		}
-		if !typeRe.MatchString(pr.Type) {
-			add("param %s has unsupported type %q", pr.Name, pr.Type)
+		if len(p.Function.Params) == 0 {
+			add("function.params is empty")
 		}
-		names[pr.Name] = true
-	}
-	if !typeRe.MatchString(p.Function.Returns) {
-		add("unsupported return type %q", p.Function.Returns)
+		checkParams(p.Function.Params, add)
+		if !typeRe.MatchString(p.Function.Returns) {
+			add("unsupported return type %q", p.Function.Returns)
+		}
+		if p.Class != "" || len(p.Methods) > 0 {
+			add("class and methods are only for kind: design")
+		}
+	case "design":
+		if !identRe.MatchString(p.Class) {
+			add("class %q is not an identifier", p.Class)
+		}
+		if len(p.Methods) < 2 {
+			add("a design problem needs at least one public method besides __init__")
+		}
+		seenM := map[string]bool{}
+		for _, m := range p.Methods {
+			if !identRe.MatchString(m.Name) || (strings.HasPrefix(m.Name, "_") && m.Name != "__init__") {
+				add("method name %q must be public or __init__", m.Name)
+			}
+			if seenM[m.Name] {
+				add("method %q is listed twice", m.Name)
+			}
+			seenM[m.Name] = true
+			checkParams(m.Params, add)
+			if m.Name != "__init__" && m.Returns != "None" && !typeRe.MatchString(m.Returns) {
+				add("method %s has unsupported return type %q", m.Name, m.Returns)
+			}
+		}
+		if p.Function.Name != "" {
+			add("function is not used by kind: design")
+		}
+		if p.Comparator != "exact" && p.Comparator != "float" {
+			add("a design problem compares return values in call order: use exact or float")
+		}
+	default:
+		add("kind must be function or design")
 	}
 	if strings.TrimSpace(p.Description) == "" {
 		add("description is empty")
@@ -313,26 +349,27 @@ func validate(p *problem, topics map[string]bool) []string {
 	if len(p.Hints) < 1 || len(p.Hints) > 3 {
 		add("give 1 to 3 hints")
 	}
-	sig := "def " + p.Function.Name + "("
-	if !strings.Contains(p.Starter, "class Solution") || !strings.Contains(p.Starter, sig) {
-		add("starter must define class Solution with %s...)", sig)
+	wantClass, wantDef := "class Solution", "def "+p.Function.Name+"("
+	if p.design() {
+		wantClass, wantDef = "class "+p.Class, ""
+		for _, m := range p.Methods {
+			if m.Name != "__init__" {
+				wantDef = "def " + m.Name + "("
+				break
+			}
+		}
 	}
-	if !strings.Contains(p.Reference, "class Solution") || !strings.Contains(p.Reference, sig) {
-		add("reference must define class Solution with %s...)", sig)
+	for what, code := range map[string]string{"starter": p.Starter, "reference": p.Reference} {
+		if !strings.Contains(code, wantClass) || !strings.Contains(code, wantDef) {
+			add("%s must define %s with %s...)", what, wantClass, wantDef)
+		}
 	}
 	if len(p.Examples) < 2 {
 		add("give at least 2 examples (they are the visible tests)")
 	}
 	for i, ex := range append(append([]example{}, p.Examples...), p.Tests...) {
-		for k := range ex.Input {
-			if !names[k] {
-				add("case %d: input key %q is not a parameter", i, k)
-			}
-		}
-		for n := range names {
-			if _, ok := ex.Input[n]; !ok {
-				add("case %d: missing input %q", i, n)
-			}
+		if msg := p.checkInput(ex.Input); msg != "" {
+			add("case %d: %s", i, msg)
 		}
 	}
 	hidden := len(p.Tests)
@@ -349,6 +386,52 @@ func validate(p *problem, topics map[string]bool) []string {
 		add("needs at least 5 hidden cases from tests and generators (has at most %d)", hidden)
 	}
 	return e
+}
+
+func (p *problem) design() bool { return p.Kind == "design" }
+
+// spec is what is stored in problems.function_spec and sent to the sandbox.
+func (p *problem) spec() dsa.Spec {
+	if p.design() {
+		ms := make([]dsa.Method, 0, len(p.Methods))
+		for _, m := range p.Methods {
+			ms = append(ms, dsa.Method{Name: m.Name, Params: toParams(m.Params), Returns: m.Returns})
+		}
+		return dsa.Spec{Kind: "design", Class: p.Class, Methods: ms}
+	}
+	return dsa.Spec{Name: p.Function.Name, Params: toParams(p.Function.Params), Returns: p.Function.Returns}
+}
+
+func toParams(ps []param) []dsa.Param {
+	out := make([]dsa.Param, 0, len(ps))
+	for _, x := range ps {
+		out = append(out, dsa.Param{Name: x.Name, Type: x.Type})
+	}
+	return out
+}
+
+// checkInput reports why one test input does not fit the problem, or "".
+func (p *problem) checkInput(in map[string]any) string {
+	if p.design() {
+		raw, _ := json.Marshal(in)
+		if !dsa.ValidDesignInput(raw, p.spec()) {
+			return `must be {"ops": ["` + p.Class + `", ...], "args": [[...], ...]} with known public methods and matching argument counts`
+		}
+		return ""
+	}
+	names := map[string]bool{}
+	for _, pr := range p.Function.Params {
+		names[pr.Name] = true
+		if _, ok := in[pr.Name]; !ok {
+			return fmt.Sprintf("missing input %q", pr.Name)
+		}
+	}
+	for k := range in {
+		if !names[k] {
+			return fmt.Sprintf("input key %q is not a parameter", k)
+		}
+	}
+	return ""
 }
 
 // build expands generators, then runs the reference on every input.
@@ -396,12 +479,10 @@ func build(ctx context.Context, rc *runnerclient.Client, p *problem) ([]builtCas
 			for _, raw := range res.Inputs {
 				var in map[string]any
 				if err := json.Unmarshal(raw, &in); err != nil {
-					return nil, fmt.Errorf("generator %d seed %d: each input must be an object of parameters", gi, seed)
+					return nil, fmt.Errorf("generator %d seed %d: each input must be a JSON object", gi, seed)
 				}
-				for _, pr := range p.Function.Params {
-					if _, ok := in[pr.Name]; !ok {
-						return nil, fmt.Errorf("generator %d seed %d: input missing %q", gi, seed, pr.Name)
-					}
+				if msg := p.checkInput(in); msg != "" {
+					return nil, fmt.Errorf("generator %d seed %d: input %s", gi, seed, msg)
 				}
 				group := g.Group
 				if group == "" {
@@ -414,7 +495,7 @@ func build(ctx context.Context, rc *runnerclient.Client, p *problem) ([]builtCas
 		}
 	}
 
-	spec, _ := json.Marshal(p.Function)
+	spec, _ := json.Marshal(p.spec())
 	limit := int(p.TimeLimitMs) * 3 // the reference must pass with room to spare
 	const chunk = 8
 	for start := 0; start < len(inputs); start += chunk {
@@ -503,4 +584,15 @@ func nonNil(s []string) []string {
 		return []string{}
 	}
 	return s
+}
+
+func checkParams(ps []param, add func(string, ...any)) {
+	for _, pr := range ps {
+		if !identRe.MatchString(pr.Name) {
+			add("param name %q is not an identifier", pr.Name)
+		}
+		if !typeRe.MatchString(pr.Type) {
+			add("param %s has unsupported type %q", pr.Name, pr.Type)
+		}
+	}
 }

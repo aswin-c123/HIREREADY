@@ -93,13 +93,69 @@ func (h *Handlers) TopicProblems(c *gin.Context) {
 
 // ---- problem -------------------------------------------------------------
 
+type Param struct {
+	Name string `json:"name"`
+	Type string `json:"type"`
+}
+
+// Spec describes what a solution exposes. A function problem has Name,
+// Params and Returns. A design problem (Kind "design") has Class and Methods,
+// and each test is a sequence of calls: {"ops": [...], "args": [[...], ...]}.
 type Spec struct {
-	Name   string `json:"name"`
-	Params []struct {
-		Name string `json:"name"`
-		Type string `json:"type"`
-	} `json:"params"`
-	Returns string `json:"returns"`
+	Kind    string   `json:"kind,omitempty"`
+	Name    string   `json:"name,omitempty"`
+	Params  []Param  `json:"params,omitempty"`
+	Returns string   `json:"returns,omitempty"`
+	Class   string   `json:"class,omitempty"`
+	Methods []Method `json:"methods,omitempty"`
+}
+
+type Method struct {
+	Name    string  `json:"name"`
+	Params  []Param `json:"params"`
+	Returns string  `json:"returns,omitempty"`
+}
+
+const maxDesignOps = 50000
+
+// ValidDesignInput checks a call sequence: the first op constructs the class,
+// every later op names a public method, and each call has its argument count.
+func ValidDesignInput(raw json.RawMessage, spec Spec) bool {
+	var in struct {
+		Ops  []string            `json:"ops"`
+		Args [][]json.RawMessage `json:"args"`
+	}
+	var keys map[string]json.RawMessage
+	if json.Unmarshal(raw, &keys) != nil || len(keys) != 2 || json.Unmarshal(raw, &in) != nil {
+		return false
+	}
+	if len(in.Ops) == 0 || len(in.Ops) > maxDesignOps || len(in.Ops) != len(in.Args) || in.Ops[0] != spec.Class {
+		return false
+	}
+	methods := map[string]Method{}
+	for _, m := range spec.Methods {
+		methods[m.Name] = m
+	}
+	for i, op := range in.Ops {
+		name := op
+		if i == 0 {
+			name = "__init__"
+		}
+		m, ok := methods[name]
+		if !ok {
+			if i == 0 && len(in.Args[0]) == 0 {
+				continue // no __init__ declared: a constructor without arguments
+			}
+			return false
+		}
+		if i > 0 && strings.HasPrefix(op, "_") {
+			return false
+		}
+		if len(in.Args[i]) != len(m.Params) {
+			return false
+		}
+	}
+	return true
 }
 
 func (h *Handlers) loadProblem(c *gin.Context) (gen.GetProblemBySlugRow, bool) {
@@ -149,13 +205,13 @@ func (h *Handlers) Problem(c *gin.Context) {
 	}
 	c.JSON(200, gin.H{
 		"slug": p.Slug, "title": p.Title, "difficulty": p.Difficulty, "tags": p.Tags,
-		"topic":       gin.H{"slug": p.TopicSlug, "name": p.TopicName},
-		"position":    pos.Position, "in_topic": pos.InTopic,
+		"topic":    gin.H{"slug": p.TopicSlug, "name": p.TopicName},
+		"position": pos.Position, "in_topic": pos.InTopic,
 		"description": p.DescriptionMd, "constraints": p.ConstraintsMd,
-		"spec":        json.RawMessage(p.FunctionSpec), "time_limit_ms": p.TimeLimitMs,
+		"spec": json.RawMessage(p.FunctionSpec), "time_limit_ms": p.TimeLimitMs,
 		"starter_code": starter["python"], "examples": ex,
 		"hints": p.Hints[:revealed], "hints_total": len(p.Hints),
-		"status":      prog.Status, "last_code": prog.LastCode,
+		"status": prog.Status, "last_code": prog.LastCode,
 	})
 }
 
@@ -534,6 +590,9 @@ func NextStreak(last *time.Time, current int32, today time.Time) int32 {
 }
 
 func validInput(raw json.RawMessage, spec Spec) bool {
+	if spec.Kind == "design" {
+		return ValidDesignInput(raw, spec)
+	}
 	var m map[string]json.RawMessage
 	if json.Unmarshal(raw, &m) != nil || len(m) != len(spec.Params) {
 		return false
@@ -547,6 +606,9 @@ func validInput(raw json.RawMessage, spec Spec) bool {
 }
 
 func paramNames(spec Spec) string {
+	if spec.Kind == "design" {
+		return `ops and args, as in {"ops": ["` + spec.Class + `", ...], "args": [[], ...]}`
+	}
 	names := make([]string, len(spec.Params))
 	for i, p := range spec.Params {
 		names[i] = p.Name
