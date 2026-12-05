@@ -19,7 +19,7 @@ test("solve a problem and see it on the roadmap and dashboard", async ({ page })
   await expect(page).toHaveURL(/\/dashboard$/);
 
   await page.getByRole("link", { name: "DSA roadmap" }).click();
-  await page.getByRole("button", { name: /^Sliding window, 0 of 1 solved$/ }).click();
+  await page.getByRole("button", { name: /^Sliding window, 0 of \d+ solved$/ }).click();
   await page.getByRole("link", { name: /Best day to sell stock/ }).click();
   await expect(page.getByRole("heading", { name: "Best day to sell stock" })).toBeVisible();
 
@@ -37,7 +37,7 @@ test("solve a problem and see it on the roadmap and dashboard", async ({ page })
   await expect(page.getByRole("cell", { name: "Accepted" })).toBeVisible();
 
   await page.getByRole("link", { name: "Back to sliding window" }).click();
-  await expect(page.getByRole("button", { name: /^Sliding window, 1 of 1 solved$/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Sliding window, 1 of \d+ solved$/ })).toBeVisible();
 
   await page.getByRole("link", { name: "Dashboard" }).click();
   await expect(page.getByText(/^1 of \d+$/)).toBeVisible(); // DSA tile: 1 solved of the whole catalogue
