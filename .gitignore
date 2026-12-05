@@ -1,0 +1,22 @@
+# dependencies and builds
+node_modules/
+.next/
+out/
+dist/
+build/
+coverage/
+*.exe
+apps/api/bin/
+apps/runner/bin/
+
+# env and secrets
+.env
+.env.*
+!.env.example
+
+# tool caches
+.hallmark/
+playwright-report/
+test-results/
+*.log
+.DS_Store
