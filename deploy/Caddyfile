@@ -1,0 +1,6 @@
+# SITE_ADDRESS is a hostname such as 1-2-3-4.sslip.io (or your own domain later).
+# Caddy gets and renews the HTTPS certificate on its own.
+{$SITE_ADDRESS} {
+	encode zstd gzip
+	reverse_proxy web:3000
+}

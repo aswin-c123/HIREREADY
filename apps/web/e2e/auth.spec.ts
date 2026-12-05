@@ -28,10 +28,17 @@ test("register, see the dashboard, sign out, sign back in", async ({ page }) => 
 });
 
 test("duplicate email is a field error", async ({ page }) => {
-  await page.goto("/register");
-  await page.getByLabel("Name").fill("Smoke");
-  await page.getByLabel("Email").fill("smoke@test.dev");
-  await page.getByLabel("Password").fill("password123");
-  await page.getByRole("button", { name: "Create account" }).click();
+  const email = `dupe-${Date.now()}@test.dev`;
+  const register = async () => {
+    await page.goto("/register");
+    await page.getByLabel("Name").fill("Dupe");
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Password").fill("password123");
+    await page.getByRole("button", { name: "Create account" }).click();
+  };
+  await register();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.context().clearCookies();
+  await register();
   await expect(page.getByText("An account with this email already exists. Sign in instead.")).toBeVisible();
 });

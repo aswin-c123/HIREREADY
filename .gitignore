@@ -20,3 +20,6 @@ playwright-report/
 test-results/
 *.log
 .DS_Store
+
+# server backups (deploy)
+backups/
