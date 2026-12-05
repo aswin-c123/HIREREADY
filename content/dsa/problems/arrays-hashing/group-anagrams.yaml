@@ -33,6 +33,17 @@ reference: |
           for w in strs:
               groups.setdefault("".join(sorted(w)), []).append(w)
           return list(groups.values())
+alternatives:
+  - |
+    class Solution:
+        def groupAnagrams(self, strs):
+            groups = {}
+            for w in reversed(strs):
+                key = [0] * 26
+                for ch in w:
+                    key[ord(ch) - 97] += 1
+                groups.setdefault(tuple(key), []).append(w)
+            return [g for g in reversed(list(groups.values()))]
 examples:
   - input: { strs: [eat, tea, tan, ate, nat, bat] }
     expected: [[bat], [nat, tan], [ate, eat, tea]]

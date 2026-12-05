@@ -78,27 +78,30 @@ type generator struct {
 }
 
 type problem struct {
-	Slug        string      `yaml:"slug"`
-	Title       string      `yaml:"title"`
-	Topic       string      `yaml:"topic"`
-	Difficulty  string      `yaml:"difficulty"`
-	Order       int32       `yaml:"order"`
-	TimeLimitMs int32       `yaml:"time_limit_ms"`
-	Comparator  string      `yaml:"comparator"`
-	Arena       bool        `yaml:"arena"`
-	Tags        []string    `yaml:"tags"`
-	Kind        string      `yaml:"kind"` // "" or "function", or "design"
-	Function    fnSpec      `yaml:"function"`
-	Class       string      `yaml:"class"`
-	Methods     []method    `yaml:"methods"`
-	Description string      `yaml:"description"`
-	Constraints string      `yaml:"constraints"`
-	Hints       []string    `yaml:"hints"`
-	Starter     string      `yaml:"starter"`
-	Reference   string      `yaml:"reference"`
-	Examples    []example   `yaml:"examples"`
-	Tests       []example   `yaml:"tests"`
-	Generators  []generator `yaml:"generators"`
+	Slug        string   `yaml:"slug"`
+	Title       string   `yaml:"title"`
+	Topic       string   `yaml:"topic"`
+	Difficulty  string   `yaml:"difficulty"`
+	Order       int32    `yaml:"order"`
+	TimeLimitMs int32    `yaml:"time_limit_ms"`
+	Comparator  string   `yaml:"comparator"`
+	Arena       bool     `yaml:"arena"`
+	Tags        []string `yaml:"tags"`
+	Kind        string   `yaml:"kind"` // "" or "function", or "design"
+	Function    fnSpec   `yaml:"function"`
+	Class       string   `yaml:"class"`
+	Methods     []method `yaml:"methods"`
+	Description string   `yaml:"description"`
+	Constraints string   `yaml:"constraints"`
+	Hints       []string `yaml:"hints"`
+	Starter     string   `yaml:"starter"`
+	Reference   string   `yaml:"reference"`
+	// Alternatives are other correct solutions (a different approach, or one
+	// that picks a different valid answer). Each must pass every test.
+	Alternatives []string    `yaml:"alternatives"`
+	Examples     []example   `yaml:"examples"`
+	Tests        []example   `yaml:"tests"`
+	Generators   []generator `yaml:"generators"`
 
 	file string
 }
@@ -532,7 +535,35 @@ func build(ctx context.Context, rc *runnerclient.Client, p *problem) ([]builtCas
 			return nil, fmt.Errorf("case %d: the YAML expects %s but the reference returns %s", i, want, cases[i].expected)
 		}
 	}
+	// other correct solutions must pass every test too: this catches tests
+	// whose answer is not unique under the problem's comparator
+	for ai, alt := range p.Alternatives {
+		for start := 0; start < len(inputs); start += chunk {
+			end := min(start+chunk, len(inputs))
+			res, err := rc.Execute(ctx, runnerclient.Request{Mode: "run", Code: alt, Spec: spec, Inputs: inputs[start:end], TimeLimitMs: limit})
+			if err != nil {
+				return nil, err
+			}
+			if res.Status != "ok" || len(res.Results) != end-start {
+				return nil, fmt.Errorf("alternative %d: %s %s", ai+1, res.Status, res.Error)
+			}
+			for i, r := range res.Results {
+				k := start + i
+				if r.Status != "ok" || !dsa.Equal(cases[k].expected, r.Output, p.Comparator) {
+					return nil, fmt.Errorf("alternative %d disagrees on case %d (%s): reference %s, alternative %s %s %s",
+						ai+1, k, truncate(string(cases[k].input), 200), cases[k].expected, r.Output, r.Status, r.Error)
+				}
+			}
+		}
+	}
 	return cases, nil
+}
+
+func truncate(s string, n int) string {
+	if len(s) > n {
+		return s[:n] + "..."
+	}
+	return s
 }
 
 func loadProblems(root string) ([]*problem, error) {

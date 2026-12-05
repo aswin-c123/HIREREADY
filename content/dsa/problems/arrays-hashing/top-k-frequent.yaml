@@ -41,6 +41,13 @@ reference: |
               if len(out) >= k:
                   return out[:k]
           return out
+alternatives:
+  - |
+    import heapq
+    from collections import Counter
+    class Solution:
+        def topKFrequent(self, nums, k):
+            return [x for x, _ in heapq.nlargest(k, Counter(nums).items(), key=lambda kv: kv[1])][::-1]
 examples:
   - input: { nums: [1, 1, 1, 2, 2, 3], k: 2 }
     expected: [1, 2]
