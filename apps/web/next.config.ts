@@ -10,6 +10,8 @@ const apiOrigin = process.env.API_INTERNAL_URL ?? "http://localhost:8080";
 
 const nextConfig: NextConfig = {
   reactCompiler: true,
+  // the dev badge sits bottom-left, on top of the sidebar sign-out button
+  devIndicators: false,
   turbopack: {
     rules: {
       "*.css": {

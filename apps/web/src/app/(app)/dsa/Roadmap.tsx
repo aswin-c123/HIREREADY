@@ -53,7 +53,7 @@ export function Roadmap({ initialTopic }: { initialTopic?: string }) {
         </div>
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-start" }}>
-        <div className="card" style={{ flex: "3 1 560px", minWidth: 0, overflowX: "auto", padding: 24 }}>
+        <div className="card" style={{ flex: "3 1 848px", minWidth: 0, overflowX: "auto", padding: 24 }}>
           <div style={{ position: "relative", width: view.width, height: view.height, margin: "0 auto" }}>
             <svg width={view.width} height={view.height} style={{ position: "absolute", inset: 0 }} aria-hidden="true">
               {view.edges.map((e) => <path key={e.key} className={e.done ? "edge done" : "edge"} d={e.d} />)}
