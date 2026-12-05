@@ -1,0 +1,64 @@
+slug: common-subsequence
+title: Longest common subsequence
+topic: dp-2d
+difficulty: medium
+order: 2
+arena: true
+tags: [string, dynamic programming]
+function:
+  name: longestCommonSubsequence
+  params: [{ name: text1, type: str }, { name: text2, type: str }]
+  returns: int
+description: |
+  Return the length of the longest string that is a subsequence of both `text1` and `text2`, or
+  `0` if they share no characters. A subsequence keeps the original order but may skip characters.
+constraints: |
+  - `1 <= text1.length, text2.length <= 1000`
+  - Both strings contain only lowercase English letters.
+hints:
+  - "Let `best[i][j]` be the answer for the first `i` characters of `text1` and the first `j` of `text2`. If the last characters match, it is `best[i-1][j-1] + 1`; otherwise the larger of `best[i-1][j]` and `best[i][j-1]`."
+  - Each row only reads the row above it, so two rows of length `len(text2) + 1` are enough.
+starter: |
+  class Solution:
+      def longestCommonSubsequence(self, text1: str, text2: str) -> int:
+          pass
+reference: |
+  class Solution:
+      def longestCommonSubsequence(self, text1, text2):
+          prev = [0] * (len(text2) + 1)
+          for a in text1:
+              cur = [0]
+              for j, b in enumerate(text2):
+                  if a == b:
+                      cur.append(prev[j] + 1)
+                  else:
+                      cur.append(cur[j] if cur[j] > prev[j + 1] else prev[j + 1])
+              prev = cur
+          return prev[-1]
+examples:
+  - input: { text1: abcde, text2: ace }
+    expected: 3
+    explanation: "\"ace\" is in both."
+  - input: { text1: abc, text2: abc }
+    expected: 3
+  - input: { text1: abc, text2: def }
+    expected: 0
+tests:
+  - input: { text1: a, text2: a }
+  - input: { text1: a, text2: b }
+  - input: { text1: bsbininm, text2: jmjkbkjkv }
+  - input: { text1: aaaa, text2: aa }
+generators:
+  - group: random
+    seeds: [1, 2, 3, 4]
+    code: |
+      def gen(rng):
+          word = lambda: "".join(rng.choice("abcd") for _ in range(rng.randint(1, 30)))
+          return [{"text1": word(), "text2": word()} for _ in range(3)]
+  - group: stress
+    stress: true
+    seeds: [5]
+    code: |
+      def gen(rng):
+          word = lambda: "".join(rng.choice("abcdefghij") for _ in range(1000))
+          return [{"text1": word(), "text2": word()}]

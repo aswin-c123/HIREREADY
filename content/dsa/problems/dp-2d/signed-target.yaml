@@ -1,0 +1,68 @@
+slug: signed-target
+title: Plus or minus to reach a target
+topic: dp-2d
+difficulty: medium
+order: 4
+arena: true
+tags: [array, dynamic programming, backtracking]
+function:
+  name: findTargetSumWays
+  params: [{ name: nums, type: "list[int]" }, { name: target, type: int }]
+  returns: int
+description: |
+  Put a `+` or a `-` in front of every number in `nums`, then add them all up. Return how many of
+  the sign choices give exactly `target`.
+constraints: |
+  - `1 <= nums.length <= 20`
+  - `0 <= nums[i] <= 1000`, `sum(nums) <= 1000`
+  - `-1000 <= target <= 1000`
+hints:
+  - Trying all `2^n` sign choices is too slow to repeat often. Many choices reach the same running total, so count totals instead of choices.
+  - Keep a map from each reachable total to the number of ways to reach it, and update it once per number. A zero doubles every count, since both signs give the same total.
+starter: |
+  class Solution:
+      def findTargetSumWays(self, nums: List[int], target: int) -> int:
+          pass
+reference: |
+  from collections import defaultdict
+
+  class Solution:
+      def findTargetSumWays(self, nums, target):
+          ways = {0: 1}
+          for x in nums:
+              nxt = defaultdict(int)
+              for total, count in ways.items():
+                  nxt[total + x] += count
+                  nxt[total - x] += count
+              ways = nxt
+          return ways.get(target, 0)
+examples:
+  - input: { nums: [1, 1, 1, 1, 1], target: 3 }
+    expected: 5
+    explanation: "Exactly one of the five numbers gets a minus sign, and there are five ways to pick it."
+  - input: { nums: [1], target: 1 }
+    expected: 1
+  - input: { nums: [1], target: 2 }
+    expected: 0
+tests:
+  - input: { nums: [0], target: 0 }
+  - input: { nums: [0, 0, 0], target: 0 }
+  - input: { nums: [5, 5], target: 0 }
+  - input: { nums: [2, 3], target: -1 }
+generators:
+  - group: random
+    seeds: [1, 2, 3, 4]
+    code: |
+      def gen(rng):
+          out = []
+          for _ in range(3):
+              nums = [rng.randint(0, 10) for _ in range(rng.randint(1, 12))]
+              out.append({"nums": nums, "target": rng.randint(-sum(nums), sum(nums))})
+          return out
+  - group: stress
+    stress: true
+    seeds: [5]
+    code: |
+      def gen(rng):
+          nums = [rng.randint(0, 50) for _ in range(20)]
+          return [{"nums": nums, "target": rng.randint(-50, 50)}]

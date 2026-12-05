@@ -1,0 +1,74 @@
+slug: grid-paths
+title: Paths through a grid with walls
+topic: dp-2d
+difficulty: medium
+order: 1
+arena: true
+tags: [matrix, dynamic programming]
+function:
+  name: uniquePathsWithObstacles
+  params: [{ name: grid, type: "list[list[int]]" }]
+  returns: int
+description: |
+  A robot starts at the top-left square of `grid` and wants to reach the bottom-right square. It
+  can only move right or down. A square with `1` is a wall; `0` is open.
+
+  Return the number of different paths the robot can take, modulo `10^9 + 7`. If the start or the
+  goal is a wall, the answer is `0`.
+constraints: |
+  - `1 <= grid.length, grid[0].length <= 100`
+  - `grid[r][c]` is `0` or `1`
+hints:
+  - The number of ways to reach a square is the ways to reach the square above it plus the ways to reach the square to its left. A wall has zero ways.
+  - You only ever need the previous row, so one array of length `n` is enough. Take the modulo as you add.
+starter: |
+  class Solution:
+      def uniquePathsWithObstacles(self, grid: List[List[int]]) -> int:
+          pass
+reference: |
+  class Solution:
+      def uniquePathsWithObstacles(self, grid):
+          mod = 10**9 + 7
+          n = len(grid[0])
+          ways = [0] * n
+          ways[0] = 1
+          for row in grid:
+              for c in range(n):
+                  if row[c] == 1:
+                      ways[c] = 0
+                  elif c > 0:
+                      ways[c] = (ways[c] + ways[c - 1]) % mod
+          return ways[-1]
+examples:
+  - input: { grid: [[0, 0, 0], [0, 1, 0], [0, 0, 0]] }
+    expected: 2
+    explanation: "Right, right, down, down, or down, down, right, right. The wall blocks the middle."
+  - input: { grid: [[0, 1], [0, 0]] }
+    expected: 1
+  - input: { grid: [[0, 0], [1, 1], [0, 0]] }
+    expected: 0
+tests:
+  - input: { grid: [[0]] }
+  - input: { grid: [[1]] }
+  - input: { grid: [[0, 0], [0, 1]] }
+  - input: { grid: [[0, 0, 0, 0, 0, 0, 0]] }
+generators:
+  - group: random
+    seeds: [1, 2, 3, 4]
+    code: |
+      def gen(rng):
+          out = []
+          for _ in range(3):
+              m, n = rng.randint(1, 10), rng.randint(1, 10)
+              grid = [[1 if rng.random() < 0.2 else 0 for _ in range(n)] for _ in range(m)]
+              grid[0][0] = 0
+              out.append({"grid": grid})
+          return out
+  - group: stress
+    stress: true
+    seeds: [5, 6]
+    code: |
+      def gen(rng):
+          grid = [[1 if rng.random() < 0.03 else 0 for _ in range(100)] for _ in range(100)]
+          grid[0][0] = grid[99][99] = 0
+          return [{"grid": grid}]
