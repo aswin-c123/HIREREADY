@@ -1,0 +1,76 @@
+slug: trace-a-word
+title: Trace a word on a grid
+topic: backtracking
+difficulty: medium
+order: 4
+arena: true
+time_limit_ms: 2000
+tags: [matrix, backtracking, depth-first search]
+function:
+  name: exist
+  params: [{ name: board, type: "list[list[str]]" }, { name: word, type: str }]
+  returns: bool
+description: |
+  `board` is a grid of single letters. Return `true` if `word` can be traced through cells that are
+  horizontally or vertically adjacent, using each cell at most once.
+constraints: |
+  - `1 <= rows, cols <= 6`
+  - `1 <= word.length <= 15`
+  - Letters are English, upper or lower case.
+hints:
+  - Try every cell as the start, and from there try each neighbour that matches the next letter.
+  - Mark a cell as used while it is on the current path and unmark it when you backtrack. Prune early if the board lacks enough of some letter.
+starter: |
+  class Solution:
+      def exist(self, board: List[List[str]], word: str) -> bool:
+          pass
+reference: |
+  class Solution:
+      def exist(self, board, word):
+          from collections import Counter
+          rows, cols = len(board), len(board[0])
+          have = Counter(ch for row in board for ch in row)
+          if any(have[ch] < n for ch, n in Counter(word).items()):
+              return False  # the board lacks some letter: no search needed
+          def go(r, c, i):
+              if i == len(word):
+                  return True
+              if not (0 <= r < rows and 0 <= c < cols) or board[r][c] != word[i]:
+                  return False
+              board[r][c] = "#"
+              ok = go(r + 1, c, i + 1) or go(r - 1, c, i + 1) or go(r, c + 1, i + 1) or go(r, c - 1, i + 1)
+              board[r][c] = word[i]
+              return ok
+          return any(go(r, c, 0) for r in range(rows) for c in range(cols))
+examples:
+  - input: { board: [[A, B, C, E], [S, F, C, S], [A, D, E, E]], word: ABCCED }
+    expected: true
+  - input: { board: [[A, B, C, E], [S, F, C, S], [A, D, E, E]], word: SEE }
+    expected: true
+  - input: { board: [[A, B, C, E], [S, F, C, S], [A, D, E, E]], word: ABCB }
+    expected: false
+    explanation: "The second B would reuse a cell."
+tests:
+  - input: { board: [[a]], word: a }
+  - input: { board: [[a]], word: aa }
+  - input: { board: [[a, b], [c, d]], word: abdc }
+  - input: { board: [[a, b], [c, d]], word: abcd }
+generators:
+  - group: random
+    seeds: [1, 2, 3, 4]
+    code: |
+      def gen(rng):
+          out = []
+          for _ in range(3):
+              r, c = rng.randint(1, 4), rng.randint(1, 4)
+              board = [[rng.choice("ab") for _ in range(c)] for _ in range(r)]
+              word = "".join(rng.choice("ab") for _ in range(rng.randint(1, 7)))
+              out.append({"board": board, "word": word})
+          return out
+  - group: stress
+    stress: true
+    seeds: [1]
+    code: |
+      def gen(rng):
+          board = [["A"] * 6 for _ in range(6)]
+          return [{"board": board, "word": "A" * 14 + "B"}]

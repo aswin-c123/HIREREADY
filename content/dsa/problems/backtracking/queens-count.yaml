@@ -1,0 +1,53 @@
+slug: queens-count
+title: Count queen placements
+topic: backtracking
+difficulty: hard
+order: 5
+arena: false
+tags: [backtracking]
+function:
+  name: totalNQueens
+  params: [{ name: n, type: int }]
+  returns: int
+description: |
+  Place `n` chess queens on an `n x n` board so that no two attack each other: no two share a row,
+  a column or a diagonal.
+
+  Return the number of distinct placements.
+constraints: |
+  - `1 <= n <= 9`
+hints:
+  - Exactly one queen goes in each row, so place them row by row.
+  - Track used columns and both diagonal directions in sets (`r - c` and `r + c` identify the diagonals), so each check is O(1).
+starter: |
+  class Solution:
+      def totalNQueens(self, n: int) -> int:
+          pass
+reference: |
+  class Solution:
+      def totalNQueens(self, n):
+          cols, d1, d2 = set(), set(), set()
+          def go(r):
+              if r == n:
+                  return 1
+              total = 0
+              for c in range(n):
+                  if c in cols or r - c in d1 or r + c in d2:
+                      continue
+                  cols.add(c); d1.add(r - c); d2.add(r + c)
+                  total += go(r + 1)
+                  cols.remove(c); d1.remove(r - c); d2.remove(r + c)
+              return total
+          return go(0)
+examples:
+  - input: { n: 4 }
+    expected: 2
+  - input: { n: 1 }
+    expected: 1
+tests:
+  - input: { n: 2 }
+  - input: { n: 3 }
+  - input: { n: 5 }
+  - input: { n: 6 }
+  - input: { n: 8 }
+  - input: { n: 9 }

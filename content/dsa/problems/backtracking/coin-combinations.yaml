@@ -1,0 +1,67 @@
+slug: coin-combinations
+title: Combinations that reach a target
+topic: backtracking
+difficulty: medium
+order: 3
+arena: true
+comparator: unordered_deep
+tags: [array, backtracking]
+function:
+  name: combinationSum
+  params: [{ name: candidates, type: "list[int]" }, { name: target, type: int }]
+  returns: "list[list[int]]"
+description: |
+  Given distinct positive integers `candidates` and a `target`, return every combination of
+  candidates that adds up to `target`. A candidate may be used any number of times.
+
+  Two combinations are the same if they use each candidate the same number of times. Return each
+  combination once; combinations and their values can be in any order.
+constraints: |
+  - `1 <= candidates.length <= 30`
+  - `2 <= candidates[i] <= 40`, all distinct
+  - `1 <= target <= 40`
+hints:
+  - To avoid listing the same combination in two orders, only ever pick candidates at or after the index of the last one you picked.
+  - Recurse with `(start index, remaining target)`. Stop when the remaining target is 0 (record the path) or negative.
+starter: |
+  class Solution:
+      def combinationSum(self, candidates: List[int], target: int) -> List[List[int]]:
+          pass
+reference: |
+  class Solution:
+      def combinationSum(self, candidates, target):
+          out, path = [], []
+          def go(start, left):
+              if left == 0:
+                  out.append(path[:])
+                  return
+              for i in range(start, len(candidates)):
+                  if candidates[i] <= left:
+                      path.append(candidates[i])
+                      go(i, left - candidates[i])
+                      path.pop()
+          go(0, target)
+          return out
+examples:
+  - input: { candidates: [2, 3, 6, 7], target: 7 }
+    expected: [[2, 2, 3], [7]]
+  - input: { candidates: [2, 3, 5], target: 8 }
+    expected: [[2, 2, 2, 2], [2, 3, 3], [3, 5]]
+  - input: { candidates: [2], target: 1 }
+    expected: []
+tests:
+  - input: { candidates: [3], target: 9 }
+  - input: { candidates: [7, 3, 2], target: 18 }
+  - input: { candidates: [40], target: 40 }
+generators:
+  - group: random
+    seeds: [1, 2, 3, 4]
+    code: |
+      def gen(rng):
+          return [{"candidates": rng.sample(range(2, 15), rng.randint(1, 6)), "target": rng.randint(1, 25)} for _ in range(3)]
+  - group: stress
+    stress: true
+    seeds: [1]
+    code: |
+      def gen(rng):
+          return [{"candidates": [2, 3, 4, 5, 6, 7], "target": 30}]
