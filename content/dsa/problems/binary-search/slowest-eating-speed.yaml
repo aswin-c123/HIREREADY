@@ -1,0 +1,68 @@
+slug: slowest-eating-speed
+title: Slowest speed that finishes in time
+topic: binary-search
+difficulty: medium
+order: 2
+arena: true
+tags: [array, binary search on the answer]
+function:
+  name: minEatingSpeed
+  params: [{ name: piles, type: "list[int]" }, { name: h, type: int }]
+  returns: int
+description: |
+  There are `piles[i]` bananas in pile `i`. Each hour you pick one pile and eat `k` bananas from it;
+  if the pile has fewer than `k`, you finish it and wait for the next hour.
+
+  Return the smallest integer speed `k` that lets you eat every banana within `h` hours.
+constraints: |
+  - `1 <= piles.length <= 10^4`
+  - `piles.length <= h <= 10^9`
+  - `1 <= piles[i] <= 10^9`
+hints:
+  - For a fixed speed `k`, the hours needed are the sum of `ceil(pile / k)`. As `k` grows, the hours never increase.
+  - That monotonic shape lets you binary search `k` between 1 and the largest pile, keeping the smallest speed that fits in `h` hours.
+starter: |
+  class Solution:
+      def minEatingSpeed(self, piles: List[int], h: int) -> int:
+          pass
+reference: |
+  class Solution:
+      def minEatingSpeed(self, piles, h):
+          lo, hi = 1, max(piles)
+          while lo < hi:
+              k = (lo + hi) // 2
+              if sum((p + k - 1) // k for p in piles) <= h:
+                  hi = k
+              else:
+                  lo = k + 1
+          return lo
+examples:
+  - input: { piles: [3, 6, 7, 11], h: 8 }
+    expected: 4
+    explanation: "At speed 4 the piles take 1, 2, 2 and 3 hours, 8 in total. Speed 3 needs 10 hours."
+  - input: { piles: [30, 11, 23, 4, 20], h: 5 }
+    expected: 30
+  - input: { piles: [30, 11, 23, 4, 20], h: 6 }
+    expected: 23
+tests:
+  - input: { piles: [1], h: 1 }
+  - input: { piles: [1000000000], h: 2 }
+  - input: { piles: [5, 5, 5], h: 1000000000 }
+  - input: { piles: [312884470], h: 312884469 }
+generators:
+  - group: random
+    seeds: [1, 2, 3]
+    code: |
+      def gen(rng):
+          out = []
+          for _ in range(4):
+              piles = [rng.randint(1, 100) for _ in range(rng.randint(1, 20))]
+              out.append({"piles": piles, "h": rng.randint(len(piles), len(piles) * 5)})
+          return out
+  - group: stress
+    stress: true
+    seeds: [4]
+    code: |
+      def gen(rng):
+          piles = [rng.randint(1, 10**9) for _ in range(10000)]
+          return [{"piles": piles, "h": 10000}, {"piles": piles, "h": 123456789}]

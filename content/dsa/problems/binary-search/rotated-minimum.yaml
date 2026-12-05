@@ -1,0 +1,70 @@
+slug: rotated-minimum
+title: Minimum of a rotated sorted array
+topic: binary-search
+difficulty: medium
+order: 3
+arena: true
+tags: [array, binary search]
+function:
+  name: findMin
+  params: [{ name: nums, type: "list[int]" }]
+  returns: int
+description: |
+  An array of distinct values was sorted in increasing order and then rotated: some prefix was cut
+  off and moved to the end, so `[0, 1, 2, 4, 5, 6, 7]` might become `[4, 5, 6, 7, 0, 1, 2]`.
+
+  Given the rotated array `nums`, return its smallest value in O(log n) time.
+constraints: |
+  - `1 <= nums.length <= 5000`
+  - `-5000 <= nums[i] <= 5000`
+  - All values are distinct, and `nums` is a rotation of an increasing array (possibly not rotated at all).
+hints:
+  - Compare the middle element with the last one. If it is larger, the drop to the minimum is to its right.
+  - Binary search with `lo`, `hi`. If `nums[mid] > nums[hi]` set `lo = mid + 1`, otherwise `hi = mid`. Stop when they meet.
+starter: |
+  class Solution:
+      def findMin(self, nums: List[int]) -> int:
+          pass
+reference: |
+  class Solution:
+      def findMin(self, nums):
+          lo, hi = 0, len(nums) - 1
+          while lo < hi:
+              mid = (lo + hi) // 2
+              if nums[mid] > nums[hi]:
+                  lo = mid + 1
+              else:
+                  hi = mid
+          return nums[lo]
+examples:
+  - input: { nums: [3, 4, 5, 1, 2] }
+    expected: 1
+  - input: { nums: [4, 5, 6, 7, 0, 1, 2] }
+    expected: 0
+  - input: { nums: [11, 13, 15, 17] }
+    expected: 11
+    explanation: "The array was not rotated."
+tests:
+  - input: { nums: [1] }
+  - input: { nums: [2, 1] }
+  - input: { nums: [1, 2] }
+  - input: { nums: [5, 1, 2, 3, 4] }
+  - input: { nums: [2, 3, 4, 5, 1] }
+generators:
+  - group: random
+    seeds: [1, 2, 3]
+    code: |
+      def gen(rng):
+          out = []
+          for _ in range(4):
+              a = sorted(rng.sample(range(-100, 100), rng.randint(1, 40)))
+              r = rng.randrange(len(a))
+              out.append({"nums": a[r:] + a[:r]})
+          return out
+  - group: stress
+    stress: true
+    seeds: [2]
+    code: |
+      def gen(rng):
+          a = list(range(-5000, 0))
+          return [{"nums": a[1:] + a[:1]}, {"nums": a[-1:] + a[:-1]}]

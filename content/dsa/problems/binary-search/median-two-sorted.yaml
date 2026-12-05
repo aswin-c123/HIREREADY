@@ -1,0 +1,89 @@
+slug: median-two-sorted
+title: Median of two sorted arrays
+topic: binary-search
+difficulty: hard
+order: 6
+arena: false
+comparator: float
+tags: [array, binary search, divide and conquer]
+function:
+  name: findMedianSortedArrays
+  params: [{ name: nums1, type: "list[int]" }, { name: nums2, type: "list[int]" }]
+  returns: float
+description: |
+  Given two sorted arrays `nums1` and `nums2`, return the median of all their values together.
+  With an even number of values, the median is the average of the two middle ones.
+
+  Aim for O(log(m + n)) time; merging the arrays is O(m + n).
+constraints: |
+  - `0 <= nums1.length, nums2.length <= 1000`, and together they hold at least one value
+  - `-10^6 <= nums1[i], nums2[i] <= 10^6`
+hints:
+  - The median splits all values into a left half and a right half of equal size. If you take `i` values from `nums1` for the left half, you must take `half - i` from `nums2`.
+  - Binary search `i` over the shorter array. The split is right when both left parts are no larger than both right parts.
+starter: |
+  class Solution:
+      def findMedianSortedArrays(self, nums1: List[int], nums2: List[int]) -> float:
+          pass
+reference: |
+  class Solution:
+      def findMedianSortedArrays(self, nums1, nums2):
+          a, b = (nums1, nums2) if len(nums1) <= len(nums2) else (nums2, nums1)
+          total = len(a) + len(b)
+          half = (total + 1) // 2
+          lo, hi = 0, len(a)
+          inf = float("inf")
+          while True:
+              i = (lo + hi) // 2
+              j = half - i
+              al = a[i - 1] if i > 0 else -inf
+              ar = a[i] if i < len(a) else inf
+              bl = b[j - 1] if j > 0 else -inf
+              br = b[j] if j < len(b) else inf
+              if al <= br and bl <= ar:
+                  if total % 2:
+                      return float(max(al, bl))
+                  return (max(al, bl) + min(ar, br)) / 2
+              if al > br:
+                  hi = i - 1
+              else:
+                  lo = i + 1
+alternatives:
+  - |
+    class Solution:
+        def findMedianSortedArrays(self, nums1, nums2):
+            m = sorted(nums1 + nums2)
+            n = len(m)
+            return m[n // 2] if n % 2 else (m[n // 2 - 1] + m[n // 2]) / 2
+examples:
+  - input: { nums1: [1, 3], nums2: [2] }
+    expected: 2.0
+    explanation: "Together the values are 1, 2, 3, so the median is 2."
+  - input: { nums1: [1, 2], nums2: [3, 4] }
+    expected: 2.5
+    explanation: "Together 1, 2, 3, 4: the median is (2 + 3) / 2."
+tests:
+  - input: { nums1: [], nums2: [1] }
+  - input: { nums1: [2], nums2: [] }
+  - input: { nums1: [0, 0], nums2: [0, 0] }
+  - input: { nums1: [1, 2, 3, 4, 5], nums2: [6] }
+  - input: { nums1: [-1000000], nums2: [1000000] }
+generators:
+  - group: random
+    seeds: [1, 2, 3, 4]
+    code: |
+      def gen(rng):
+          out = []
+          for _ in range(3):
+              a = sorted(rng.randint(-50, 50) for _ in range(rng.randint(0, 20)))
+              b = sorted(rng.randint(-50, 50) for _ in range(rng.randint(0 if a else 1, 20)))
+              out.append({"nums1": a, "nums2": b})
+          return out
+  - group: stress
+    stress: true
+    seeds: [1]
+    code: |
+      def gen(rng):
+          a = sorted(rng.randint(-10**6, 10**6) for _ in range(1000))
+          b = sorted(rng.randint(-10**6, 10**6) for _ in range(999))
+          return [{"nums1": a, "nums2": b}, {"nums1": a, "nums2": []}]

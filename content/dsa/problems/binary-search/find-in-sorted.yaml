@@ -1,0 +1,69 @@
+slug: find-in-sorted
+title: Find a value in a sorted array
+topic: binary-search
+difficulty: easy
+order: 1
+arena: true
+tags: [array, binary search]
+function:
+  name: search
+  params: [{ name: nums, type: "list[int]" }, { name: target, type: int }]
+  returns: int
+description: |
+  `nums` is sorted in increasing order and its values are distinct. Return the index of `target`
+  in `nums`, or `-1` if it is not there.
+
+  Your solution must run in O(log n) time.
+constraints: |
+  - `1 <= nums.length <= 10^4`
+  - `-10^4 <= nums[i], target <= 10^4`
+  - All values of `nums` are distinct and sorted in increasing order.
+hints:
+  - Look at the middle element. If it is smaller than the target, which half can you throw away?
+  - Keep a range `lo..hi`. Compare `nums[mid]` with the target and move `lo` or `hi` past `mid` until the range is empty.
+starter: |
+  class Solution:
+      def search(self, nums: List[int], target: int) -> int:
+          pass
+reference: |
+  class Solution:
+      def search(self, nums, target):
+          lo, hi = 0, len(nums) - 1
+          while lo <= hi:
+              mid = (lo + hi) // 2
+              if nums[mid] == target:
+                  return mid
+              if nums[mid] < target:
+                  lo = mid + 1
+              else:
+                  hi = mid - 1
+          return -1
+examples:
+  - input: { nums: [-1, 0, 3, 5, 9, 12], target: 9 }
+    expected: 4
+  - input: { nums: [-1, 0, 3, 5, 9, 12], target: 2 }
+    expected: -1
+tests:
+  - input: { nums: [5], target: 5 }
+  - input: { nums: [5], target: -5 }
+  - input: { nums: [1, 3], target: 3 }
+  - input: { nums: [1, 3], target: 0 }
+  - input: { nums: [1, 3, 5, 7], target: 8 }
+generators:
+  - group: random
+    seeds: [1, 2, 3]
+    code: |
+      def gen(rng):
+          out = []
+          for k in range(4):
+              nums = sorted(rng.sample(range(-100, 100), rng.randint(1, 40)))
+              t = rng.choice(nums) if k % 2 == 0 else rng.randint(-110, 110)
+              out.append({"nums": nums, "target": t})
+          return out
+  - group: stress
+    stress: true
+    seeds: [3]
+    code: |
+      def gen(rng):
+          nums = sorted(rng.sample(range(-10000, 10001), 10000))
+          return [{"nums": nums, "target": nums[0]}, {"nums": nums, "target": nums[-1]}, {"nums": nums, "target": 10001 - 1 if 10000 not in nums else -10000}]
