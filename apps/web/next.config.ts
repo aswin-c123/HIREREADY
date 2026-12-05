@@ -1,9 +1,14 @@
+import path from "node:path";
+import { loadEnvConfig } from "@next/env";
 import type { NextConfig } from "next";
 
+// One .env at the repo root serves the API, the runner and this app.
+// forceReload: Next has already loaded (and cached) apps/web, which has no .env.
+loadEnvConfig(path.resolve(process.cwd(), "../.."), process.env.NODE_ENV !== "production", console, true);
+
+const apiOrigin = process.env.API_INTERNAL_URL ?? "http://localhost:8080";
+
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
   reactCompiler: true,
   turbopack: {
     rules: {
@@ -12,6 +17,12 @@ const nextConfig: NextConfig = {
         as: "*.css",
       },
     },
+  },
+  // The browser talks to Go through this origin, so there is no CORS and the
+  // Go API never needs to be public. Only /api/v1 goes to Go: /api/auth and
+  // /api/token belong to this app.
+  async rewrites() {
+    return [{ source: "/api/v1/:path*", destination: `${apiOrigin}/api/v1/:path*` }];
   },
 };
 
