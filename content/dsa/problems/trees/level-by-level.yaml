@@ -1,0 +1,82 @@
+slug: level-by-level
+title: Values level by level
+topic: trees
+difficulty: medium
+order: 4
+arena: true
+tags: [tree, breadth-first search]
+function:
+  name: levelOrder
+  params: [{ name: root, type: TreeNode }]
+  returns: "list[list[int]]"
+description: |
+  Given the `root` of a binary tree, return the values of its nodes level by level: a list for the
+  root's level, then one for the next level, and so on, each read from left to right.
+constraints: |
+  - The tree has between `0` and `2000` nodes.
+  - `-1000 <= Node.val <= 1000`
+hints:
+  - A queue visits nodes in exactly the order you need.
+  - Process the queue one level at a time. Its length at the start of a level tells you how many nodes that level has.
+starter: |
+  # class TreeNode:
+  #     def __init__(self, val=0, left=None, right=None):
+  #         self.val = val
+  #         self.left = left
+  #         self.right = right
+  class Solution:
+      def levelOrder(self, root: Optional[TreeNode]) -> List[List[int]]:
+          pass
+reference: |
+  class Solution:
+      def levelOrder(self, root):
+          out, level = [], [root] if root else []
+          while level:
+              out.append([n.val for n in level])
+              level = [c for n in level for c in (n.left, n.right) if c]
+          return out
+examples:
+  - input: { root: [3, 9, 20, null, null, 15, 7] }
+    expected: [[3], [9, 20], [15, 7]]
+  - input: { root: [1] }
+    expected: [[1]]
+  - input: { root: [] }
+    expected: []
+tests:
+  - input: { root: [1, 2, 3, 4, null, null, 5] }
+  - input: { root: [1, null, 2, null, 3] }
+  - input: { root: [0, -1, 1, -2, null, null, 2] }
+generators:
+  - group: random
+    seeds: [1, 2, 3, 4]
+    code: |
+      def gen(rng):
+          def level_order(n):
+              if n == 0:
+                  return []
+              kids = {0: [None, None]}
+              for i in range(1, n):
+                  while True:
+                      p, side = rng.randrange(i), rng.randrange(2)
+                      if kids[p][side] is None:
+                          kids[p][side] = i
+                          kids[i] = [None, None]
+                          break
+              out, q = [], [0]
+              while q:
+                  x = q.pop(0)
+                  if x is None:
+                      out.append(None)
+                      continue
+                  out.append(rng.randint(-1000, 1000))
+                  q.extend(kids[x])
+              while out and out[-1] is None:
+                  out.pop()
+              return out
+          return [{"root": level_order(rng.randint(0, 80))} for _ in range(3)]
+  - group: stress
+    stress: true
+    seeds: [2]
+    code: |
+      def gen(rng):
+          return [{"root": [rng.randint(-1000, 1000) for _ in range(2000)]}]

@@ -1,0 +1,101 @@
+slug: valid-search-tree
+title: Is it a binary search tree?
+topic: trees
+difficulty: medium
+order: 5
+arena: true
+tags: [tree, binary search tree, depth-first search]
+function:
+  name: isValidBST
+  params: [{ name: root, type: TreeNode }]
+  returns: bool
+description: |
+  Given the `root` of a binary tree, return `true` if it is a valid binary search tree:
+
+  - every value in a node's left subtree is strictly smaller than the node's value,
+  - every value in its right subtree is strictly larger,
+  - and both subtrees are binary search trees themselves.
+constraints: |
+  - The tree has between `1` and `10^4` nodes.
+  - `-2^31 <= Node.val <= 2^31 - 1`
+hints:
+  - Checking only each node against its own children is not enough. A node deep in the left subtree must also be smaller than the root.
+  - Pass down an allowed range `(low, high)`. Going left narrows `high` to the node's value, going right narrows `low`. An in-order walk that must be strictly increasing also works.
+starter: |
+  # class TreeNode:
+  #     def __init__(self, val=0, left=None, right=None):
+  #         self.val = val
+  #         self.left = left
+  #         self.right = right
+  class Solution:
+      def isValidBST(self, root: Optional[TreeNode]) -> bool:
+          pass
+reference: |
+  class Solution:
+      def isValidBST(self, root):
+          stack = [(root, float("-inf"), float("inf"))]
+          while stack:
+              node, lo, hi = stack.pop()
+              if node is None:
+                  continue
+              if not lo < node.val < hi:
+                  return False
+              stack.append((node.left, lo, node.val))
+              stack.append((node.right, node.val, hi))
+          return True
+examples:
+  - input: { root: [2, 1, 3] }
+    expected: true
+  - input: { root: [5, 1, 4, null, null, 3, 6] }
+    expected: false
+    explanation: "4 is in the right subtree of 5 but smaller than 5."
+tests:
+  - input: { root: [1] }
+  - input: { root: [1, 1] }
+  - input: { root: [5, 4, 6, null, null, 3, 7] }
+  - input: { root: [2147483647] }
+  - input: { root: [-2147483648, null, 2147483647] }
+generators:
+  - group: random
+    seeds: [1, 2, 3, 4]
+    code: |
+      def gen(rng):
+          def bst_level_order(values):
+              root = None
+              nodes = {}
+              for v in values:
+                  if root is None:
+                      root = v; nodes[v] = [None, None]; continue
+                  cur = root
+                  while True:
+                      side = 0 if v < cur else 1
+                      if nodes[cur][side] is None:
+                          nodes[cur][side] = v; nodes[v] = [None, None]; break
+                      cur = nodes[cur][side]
+              out, q = [], [root]
+              while q:
+                  x = q.pop(0)
+                  out.append(x)
+                  if x is not None:
+                      q.extend(nodes[x])
+              while out and out[-1] is None:
+                  out.pop()
+              return out
+          out = []
+          for k in range(3):
+              vals = rng.sample(range(-100, 100), rng.randint(1, 30))
+              tree = bst_level_order(vals)
+              if k and len(tree) > 1:
+                  i = rng.choice([j for j, v in enumerate(tree) if v is not None])
+                  tree[i] = rng.randint(-100, 100)  # usually breaks the order
+              out.append({"root": tree})
+          return out
+  - group: stress
+    stress: true
+    seeds: [1]
+    code: |
+      def gen(rng):
+          chain = [0]
+          for v in range(1, 3000):
+              chain += [None, v]
+          return [{"root": chain}]
