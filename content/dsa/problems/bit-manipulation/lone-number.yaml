@@ -1,0 +1,64 @@
+slug: lone-number
+title: The number without a partner
+topic: bit-manipulation
+difficulty: easy
+order: 1
+arena: true
+tags: [array, bit manipulation, xor]
+function:
+  name: singleNumber
+  params: [{ name: nums, type: "list[int]" }]
+  returns: int
+description: |
+  Every number in `nums` appears exactly twice, except one that appears once. Return that one.
+
+  Aim for linear time and constant extra space.
+constraints: |
+  - `1 <= nums.length <= 3 * 10^4`, and the length is odd
+  - `-3 * 10^4 <= nums[i] <= 3 * 10^4`
+hints:
+  - A set of numbers seen so far works, but it uses extra space. Look for an operation where a pair cancels itself out.
+  - "`x ^ x == 0` and `x ^ 0 == x`, and XOR does not care about order. XOR everything together."
+starter: |
+  class Solution:
+      def singleNumber(self, nums: List[int]) -> int:
+          pass
+reference: |
+  class Solution:
+      def singleNumber(self, nums):
+          out = 0
+          for x in nums:
+              out ^= x
+          return out
+examples:
+  - input: { nums: [2, 2, 1] }
+    expected: 1
+  - input: { nums: [4, 1, 2, 1, 2] }
+    expected: 4
+  - input: { nums: [1] }
+    expected: 1
+tests:
+  - input: { nums: [-1, 5, -1] }
+  - input: { nums: [0, 7, 7] }
+  - input: { nums: [-30000, 30000, 30000] }
+generators:
+  - group: random
+    seeds: [1, 2, 3, 4]
+    code: |
+      def gen(rng):
+          out = []
+          for _ in range(3):
+              vals = rng.sample(range(-100, 101), rng.randint(1, 15))
+              nums = vals + vals[1:]
+              rng.shuffle(nums)
+              out.append({"nums": nums})
+          return out
+  - group: stress
+    stress: true
+    seeds: [5]
+    code: |
+      def gen(rng):
+          vals = rng.sample(range(-30000, 30001), 15000)
+          nums = vals + vals[1:]
+          rng.shuffle(nums)
+          return [{"nums": nums}]

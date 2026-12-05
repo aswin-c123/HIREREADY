@@ -1,0 +1,67 @@
+slug: missing-number
+title: The number missing from the range
+topic: bit-manipulation
+difficulty: easy
+order: 4
+arena: true
+tags: [array, bit manipulation, math]
+function:
+  name: missingNumber
+  params: [{ name: nums, type: "list[int]" }]
+  returns: int
+description: |
+  `nums` holds `n` different numbers taken from the range `0` to `n`, so exactly one number of the
+  range is missing. Return it.
+
+  Aim for linear time and constant extra space.
+constraints: |
+  - `1 <= nums.length <= 10^4`
+  - All numbers are different, and `0 <= nums[i] <= n`
+hints:
+  - XOR every index `0` to `n` with every number in `nums`. Each present number meets its partner and cancels.
+  - Summing works too. The missing number is `n * (n + 1) / 2` minus the sum of `nums`.
+starter: |
+  class Solution:
+      def missingNumber(self, nums: List[int]) -> int:
+          pass
+reference: |
+  class Solution:
+      def missingNumber(self, nums):
+          out = len(nums)
+          for i, x in enumerate(nums):
+              out ^= i ^ x
+          return out
+examples:
+  - input: { nums: [3, 0, 1] }
+    expected: 2
+  - input: { nums: [0, 1] }
+    expected: 2
+    explanation: "n is 2, so the range is 0 to 2, and 2 is missing."
+  - input: { nums: [9, 6, 4, 2, 3, 5, 7, 0, 1] }
+    expected: 8
+tests:
+  - input: { nums: [0] }
+  - input: { nums: [1] }
+  - input: { nums: [1, 2, 3] }
+generators:
+  - group: random
+    seeds: [1, 2, 3, 4]
+    code: |
+      def gen(rng):
+          out = []
+          for _ in range(3):
+              n = rng.randint(1, 30)
+              nums = list(range(n + 1))
+              nums.remove(rng.randint(0, n))
+              rng.shuffle(nums)
+              out.append({"nums": nums})
+          return out
+  - group: stress
+    stress: true
+    seeds: [5]
+    code: |
+      def gen(rng):
+          nums = list(range(10001))
+          nums.remove(rng.randint(0, 10000))
+          rng.shuffle(nums)
+          return [{"nums": nums}]

@@ -1,0 +1,55 @@
+slug: count-ones
+title: Count the one bits up to n
+topic: bit-manipulation
+difficulty: easy
+order: 2
+arena: true
+tags: [bit manipulation, dynamic programming]
+function:
+  name: countBits
+  params: [{ name: n, type: int }]
+  returns: "list[int]"
+description: |
+  Return a list `ans` of length `n + 1` where `ans[i]` is the number of `1` bits in the binary form
+  of `i`.
+
+  Counting each number's bits separately works. Try to do it in one pass of O(n).
+constraints: |
+  - `0 <= n <= 10^5`
+hints:
+  - "`i >> 1` is `i` with its lowest bit dropped, and you have already counted it."
+  - "`ans[i] = ans[i >> 1] + (i & 1)`."
+starter: |
+  class Solution:
+      def countBits(self, n: int) -> List[int]:
+          pass
+reference: |
+  class Solution:
+      def countBits(self, n):
+          ans = [0] * (n + 1)
+          for i in range(1, n + 1):
+              ans[i] = ans[i >> 1] + (i & 1)
+          return ans
+examples:
+  - input: { n: 2 }
+    expected: [0, 1, 1]
+  - input: { n: 5 }
+    expected: [0, 1, 1, 2, 1, 2]
+    explanation: "0, 1, 10, 11, 100, 101 in binary."
+tests:
+  - input: { n: 0 }
+  - input: { n: 1 }
+  - input: { n: 16 }
+  - input: { n: 31 }
+generators:
+  - group: random
+    seeds: [1, 2, 3, 4]
+    code: |
+      def gen(rng):
+          return [{"n": rng.randint(0, 200)} for _ in range(3)]
+  - group: stress
+    stress: true
+    seeds: [5]
+    code: |
+      def gen(rng):
+          return [{"n": 100000}]

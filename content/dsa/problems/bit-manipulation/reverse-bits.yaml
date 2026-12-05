@@ -1,0 +1,48 @@
+slug: reverse-bits
+title: Reverse the bits of a 32-bit number
+topic: bit-manipulation
+difficulty: easy
+order: 3
+arena: true
+tags: [bit manipulation]
+function:
+  name: reverseBits
+  params: [{ name: n, type: int }]
+  returns: int
+description: |
+  `n` is an unsigned 32-bit integer. Write it as exactly 32 binary digits, leading zeros included,
+  reverse their order, and return the number they now spell.
+constraints: |
+  - `0 <= n < 2^32`
+hints:
+  - Take the lowest bit of `n` with `n & 1`, push it onto the result with `out = (out << 1) | bit`, then shift `n` right.
+  - Do this exactly 32 times, even once `n` reaches zero, so the leading zeros end up at the bottom.
+starter: |
+  class Solution:
+      def reverseBits(self, n: int) -> int:
+          pass
+reference: |
+  class Solution:
+      def reverseBits(self, n):
+          out = 0
+          for _ in range(32):
+              out = (out << 1) | (n & 1)
+              n >>= 1
+          return out
+examples:
+  - input: { n: 43261596 }
+    expected: 964176192
+    explanation: "00000010100101000001111010011100 reversed is 00111001011110000010100101000000."
+  - input: { n: 1 }
+    expected: 2147483648
+tests:
+  - input: { n: 0 }
+  - input: { n: 4294967295 }
+  - input: { n: 2147483648 }
+  - input: { n: 4294967293 }
+generators:
+  - group: random
+    seeds: [1, 2, 3, 4]
+    code: |
+      def gen(rng):
+          return [{"n": rng.randint(0, 2**32 - 1)} for _ in range(3)]
