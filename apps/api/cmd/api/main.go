@@ -18,6 +18,7 @@ import (
 	"hireready/api/internal/db"
 	"hireready/api/internal/db/gen"
 	"hireready/api/internal/dsa"
+	"hireready/api/internal/httpx"
 	"hireready/api/internal/runnerclient"
 )
 
@@ -71,8 +72,10 @@ func main() {
 	api.GET("/problems/:slug", dsaH.Problem)
 	api.POST("/problems/:slug/hint", dsaH.RevealHint)
 	api.PUT("/problems/:slug/draft", dsaH.SaveDraft)
-	api.POST("/problems/:slug/run", dsaH.Run)
-	api.POST("/problems/:slug/submit", dsaH.Submit)
+	// Run and Submit start sandbox containers, so they share one per-user budget.
+	execLimit := httpx.PerUser(httpx.NewLimiter(15, time.Minute), "That is a lot of runs in one minute. Wait a moment and try again.")
+	api.POST("/problems/:slug/run", execLimit, dsaH.Run)
+	api.POST("/problems/:slug/submit", execLimit, dsaH.Submit)
 	api.GET("/problems/:slug/submissions", dsaH.Submissions)
 	api.GET("/submissions/:id", dsaH.SubmissionCode)
 

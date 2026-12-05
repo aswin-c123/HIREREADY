@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"net/mail"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -18,11 +17,11 @@ import (
 
 type Handlers struct {
 	Q       *gen.Queries
-	limiter *limiter
+	limiter *httpx.Limiter
 }
 
 func NewHandlers(q *gen.Queries) *Handlers {
-	return &Handlers{Q: q, limiter: newLimiter(10, 15*time.Minute)}
+	return &Handlers{Q: q, limiter: httpx.NewLimiter(10, 15*time.Minute)}
 }
 
 // PublicUser is the user as the web app sees it: never the password hash.
@@ -98,7 +97,7 @@ func (h *Handlers) Login(c *gin.Context) {
 		return
 	}
 	key := strings.ToLower(strings.TrimSpace(r.Email))
-	if !h.limiter.allow(key) {
+	if !h.limiter.Allow(key) {
 		httpx.Fail(c, http.StatusTooManyRequests, "rate_limited", "Too many attempts, try again in 15 minutes")
 		return
 	}
@@ -117,7 +116,7 @@ func (h *Handlers) Login(c *gin.Context) {
 		httpx.Fail(c, http.StatusUnauthorized, "bad_credentials", "Email or password is wrong")
 		return
 	}
-	h.limiter.reset(key)
+	h.limiter.Reset(key)
 	c.JSON(http.StatusOK, gin.H{"user": public(u)})
 }
 
@@ -156,42 +155,3 @@ func validTimezone(tz string) string {
 }
 
 var dummyHash, _ = HashPassword("not-a-real-password")
-
-// limiter is a fixed-window counter per key (an email). Enough for one API instance.
-type limiter struct {
-	mu     sync.Mutex
-	max    int
-	window time.Duration
-	hits   map[string]*window
-}
-
-type window struct {
-	start time.Time
-	n     int
-}
-
-func newLimiter(max int, w time.Duration) *limiter {
-	return &limiter{max: max, window: w, hits: map[string]*window{}}
-}
-
-func (l *limiter) allow(key string) bool {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	now := time.Now()
-	w := l.hits[key]
-	if w == nil || now.Sub(w.start) > l.window {
-		if len(l.hits) > 10000 {
-			l.hits = map[string]*window{}
-		}
-		l.hits[key] = &window{start: now, n: 1}
-		return true
-	}
-	w.n++
-	return w.n <= l.max
-}
-
-func (l *limiter) reset(key string) {
-	l.mu.Lock()
-	delete(l.hits, key)
-	l.mu.Unlock()
-}
