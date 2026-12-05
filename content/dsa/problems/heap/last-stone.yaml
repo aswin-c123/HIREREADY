@@ -1,0 +1,60 @@
+slug: last-stone
+title: Weight of the last stone
+topic: heap
+difficulty: easy
+order: 1
+arena: true
+tags: [array, heap]
+function:
+  name: lastStoneWeight
+  params: [{ name: stones, type: "list[int]" }]
+  returns: int
+description: |
+  You have stones with weights `stones[i]`. Each turn, take the two heaviest stones, `x <= y`, and
+  smash them: if `x == y` both are destroyed, otherwise `x` is destroyed and `y` becomes `y - x`.
+
+  When at most one stone is left, return its weight, or `0` if none is left.
+constraints: |
+  - `1 <= stones.length <= 1000`
+  - `1 <= stones[i] <= 1000`
+hints:
+  - You need the two largest values again and again while the set changes. Which structure gives you the maximum quickly?
+  - Python's `heapq` is a min-heap. Push negated weights to use it as a max-heap.
+starter: |
+  class Solution:
+      def lastStoneWeight(self, stones: List[int]) -> int:
+          pass
+reference: |
+  import heapq
+
+  class Solution:
+      def lastStoneWeight(self, stones):
+          heap = [-s for s in stones]
+          heapq.heapify(heap)
+          while len(heap) > 1:
+              y, x = -heapq.heappop(heap), -heapq.heappop(heap)
+              if y != x:
+                  heapq.heappush(heap, -(y - x))
+          return -heap[0] if heap else 0
+examples:
+  - input: { stones: [2, 7, 4, 1, 8, 1] }
+    expected: 1
+    explanation: "8 and 7 leave 1, then 4 and 2 leave 2, then 2 and 1 leave 1, then 1 and 1 vanish, leaving 1."
+  - input: { stones: [1] }
+    expected: 1
+tests:
+  - input: { stones: [3, 3] }
+  - input: { stones: [10, 4] }
+  - input: { stones: [1, 1, 1] }
+generators:
+  - group: random
+    seeds: [1, 2, 3, 4]
+    code: |
+      def gen(rng):
+          return [{"stones": [rng.randint(1, 30) for _ in range(rng.randint(1, 30))]} for _ in range(3)]
+  - group: stress
+    stress: true
+    seeds: [2]
+    code: |
+      def gen(rng):
+          return [{"stones": [rng.randint(1, 1000) for _ in range(1000)]}]

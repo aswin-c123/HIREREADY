@@ -1,0 +1,106 @@
+slug: running-median
+title: Median of a growing stream
+topic: heap
+difficulty: hard
+order: 5
+arena: false
+kind: design
+comparator: float
+tags: [heap, design]
+class: MedianFinder
+methods:
+  - { name: __init__, params: [] }
+  - { name: addNum, params: [{ name: num, type: int }], returns: None }
+  - { name: findMedian, params: [], returns: float }
+description: |
+  Design a class that receives numbers one at a time and can report the median of everything seen so
+  far. With an even count, the median is the average of the two middle values.
+
+  - `MedianFinder()` starts empty.
+  - `addNum(num)` adds `num`.
+  - `findMedian()` returns the current median.
+
+  Each test is a sequence of calls; `findMedian` is only called after at least one `addNum`.
+constraints: |
+  - `-10^5 <= num <= 10^5`
+  - At most `5 * 10^4` calls in total.
+hints:
+  - Keep the smaller half and the larger half of the numbers separately. The median sits where they meet.
+  - Use a max-heap for the lower half and a min-heap for the upper half, and rebalance so their sizes differ by at most one. Both operations become O(log n) and O(1).
+starter: |
+  class MedianFinder:
+      def __init__(self):
+          pass
+
+      def addNum(self, num: int) -> None:
+          pass
+
+      def findMedian(self) -> float:
+          pass
+reference: |
+  import heapq
+
+  class MedianFinder:
+      def __init__(self):
+          self.low = []   # max-heap, stored negated
+          self.high = []  # min-heap
+
+      def addNum(self, num):
+          heapq.heappush(self.low, -num)
+          heapq.heappush(self.high, -heapq.heappop(self.low))
+          if len(self.high) > len(self.low):
+              heapq.heappush(self.low, -heapq.heappop(self.high))
+
+      def findMedian(self):
+          if len(self.low) > len(self.high):
+              return float(-self.low[0])
+          return (-self.low[0] + self.high[0]) / 2
+alternatives:
+  - |
+    import bisect
+    class MedianFinder:
+        def __init__(self):
+            self.a = []
+        def addNum(self, num):
+            bisect.insort(self.a, num)
+        def findMedian(self):
+            n = len(self.a)
+            return float(self.a[n // 2]) if n % 2 else (self.a[n // 2 - 1] + self.a[n // 2]) / 2
+examples:
+  - input:
+      ops: [MedianFinder, addNum, addNum, findMedian, addNum, findMedian]
+      args: [[], [1], [2], [], [3], []]
+    expected: [null, null, null, 1.5, null, 2.0]
+  - input:
+      ops: [MedianFinder, addNum, findMedian, addNum, findMedian]
+      args: [[], [-1], [], [-2], []]
+    expected: [null, null, -1.0, null, -1.5]
+tests:
+  - input: { ops: [MedianFinder, addNum, findMedian], args: [[], [7], []] }
+  - input: { ops: [MedianFinder, addNum, addNum, addNum, addNum, findMedian], args: [[], [5], [5], [5], [5], []] }
+  - input: { ops: [MedianFinder, addNum, addNum, findMedian], args: [[], [-100000], [100000], []] }
+generators:
+  - group: random
+    seeds: [1, 2, 3, 4]
+    code: |
+      def gen(rng):
+          out = []
+          for _ in range(3):
+              ops, args = ["MedianFinder", "addNum"], [[], [rng.randint(-50, 50)]]
+              for _ in range(rng.randint(1, 40)):
+                  if rng.random() < 0.6:
+                      ops.append("addNum"); args.append([rng.randint(-50, 50)])
+                  else:
+                      ops.append("findMedian"); args.append([])
+              out.append({"ops": ops, "args": args})
+          return out
+  - group: stress
+    stress: true
+    seeds: [5]
+    code: |
+      def gen(rng):
+          ops, args = ["MedianFinder"], [[]]
+          for _ in range(10000):
+              ops.append("addNum"); args.append([rng.randint(-10**5, 10**5)])
+              ops.append("findMedian"); args.append([])
+          return [{"ops": ops, "args": args}]

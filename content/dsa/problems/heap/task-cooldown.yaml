@@ -1,0 +1,84 @@
+slug: task-cooldown
+title: Schedule tasks with a cooldown
+topic: heap
+difficulty: medium
+order: 4
+arena: true
+tags: [array, heap, greedy, counting]
+function:
+  name: leastInterval
+  params: [{ name: tasks, type: "list[str]" }, { name: n, type: int }]
+  returns: int
+description: |
+  A CPU runs tasks labelled with uppercase letters, one task per time unit, in any order. Two runs
+  of the same label must be at least `n` units apart; in between the CPU may run other tasks or sit
+  idle.
+
+  Return the fewest time units needed to run every task in `tasks`.
+constraints: |
+  - `1 <= tasks.length <= 10^4`
+  - `tasks[i]` is an uppercase English letter
+  - `0 <= n <= 100`
+hints:
+  - "Simulating with a max-heap of remaining counts works: each round of `n + 1` slots, run the most frequent labels first."
+  - There is also a formula. If the top count is `m` and `c` labels share it, the answer is `max(len(tasks), (m - 1) * (n + 1) + c)`.
+starter: |
+  class Solution:
+      def leastInterval(self, tasks: List[str], n: int) -> int:
+          pass
+reference: |
+  from collections import Counter
+
+  class Solution:
+      def leastInterval(self, tasks, n):
+          counts = Counter(tasks).values()
+          m = max(counts)
+          c = sum(1 for x in counts if x == m)
+          return max(len(tasks), (m - 1) * (n + 1) + c)
+alternatives:
+  - |
+    import heapq
+    from collections import Counter
+    class Solution:
+        def leastInterval(self, tasks, n):
+            heap = [-c for c in Counter(tasks).values()]
+            heapq.heapify(heap)
+            time = 0
+            while heap:
+                left, used = [], 0
+                for _ in range(n + 1):  # one round: run up to n + 1 different labels
+                    if heap:
+                        used += 1
+                        c = heapq.heappop(heap) + 1  # counts are negative
+                        if c:
+                            left.append(c)
+                for c in left:
+                    heapq.heappush(heap, c)
+                time += n + 1 if heap else used
+            return time
+examples:
+  - input: { tasks: [A, A, A, B, B, B], n: 2 }
+    expected: 8
+    explanation: "A B idle A B idle A B."
+  - input: { tasks: [A, C, A, B, D, B], n: 1 }
+    expected: 6
+  - input: { tasks: [A, A, A, B, B, B], n: 3 }
+    expected: 10
+tests:
+  - input: { tasks: [A], n: 5 }
+  - input: { tasks: [A, B, C], n: 0 }
+  - input: { tasks: [A, A], n: 100 }
+  - input: { tasks: [A, A, A, A, B, C, D, E, F, G], n: 2 }
+generators:
+  - group: random
+    seeds: [1, 2, 3, 4]
+    code: |
+      def gen(rng):
+          return [{"tasks": [rng.choice("ABCDE") for _ in range(rng.randint(1, 30))], "n": rng.randint(0, 5)} for _ in range(3)]
+  - group: stress
+    stress: true
+    seeds: [2]
+    code: |
+      import string
+      def gen(rng):
+          return [{"tasks": [rng.choice(string.ascii_uppercase) for _ in range(10000)], "n": 100}]

@@ -1,0 +1,87 @@
+slug: kth-largest-stream
+title: Kth largest in a stream
+topic: heap
+difficulty: easy
+order: 2
+arena: false
+kind: design
+tags: [heap, design]
+class: KthLargest
+methods:
+  - { name: __init__, params: [{ name: k, type: int }, { name: nums, type: "list[int]" }] }
+  - { name: add, params: [{ name: val, type: int }], returns: int }
+description: |
+  Design a class that follows a stream of scores and reports the `k`-th largest score so far,
+  counting repeated scores separately.
+
+  - `KthLargest(k, nums)` starts with the scores in `nums`.
+  - `add(val)` adds the score `val` and returns the current `k`-th largest score.
+
+  Each test is a sequence of calls.
+constraints: |
+  - `1 <= k <= 10^4`, `0 <= nums.length <= 10^4`
+  - `-10^4 <= nums[i], val <= 10^4`
+  - At least `k` scores exist whenever `add` returns.
+  - At most `10^4` calls to `add`.
+hints:
+  - Only the `k` largest scores ever matter. The smallest of them is the answer.
+  - Keep a min-heap of size `k`. Push each new score and pop the smallest when the heap grows past `k`; the top is the answer.
+starter: |
+  class KthLargest:
+      def __init__(self, k: int, nums: List[int]):
+          pass
+
+      def add(self, val: int) -> int:
+          pass
+reference: |
+  import heapq
+
+  class KthLargest:
+      def __init__(self, k, nums):
+          self.k = k
+          self.heap = []
+          for x in nums:
+              self.add(x)
+
+      def add(self, val):
+          heapq.heappush(self.heap, val)
+          if len(self.heap) > self.k:
+              heapq.heappop(self.heap)
+          return self.heap[0]
+examples:
+  - input:
+      ops: [KthLargest, add, add, add, add, add]
+      args: [[3, [4, 5, 8, 2]], [3], [5], [10], [9], [4]]
+    expected: [null, 4, 5, 5, 8, 8]
+  - input:
+      ops: [KthLargest, add, add]
+      args: [[1, []], [-3], [-2]]
+    expected: [null, -3, -2]
+tests:
+  - input: { ops: [KthLargest, add, add, add], args: [[2, [0]], [-1], [1], [-2]] }
+  - input: { ops: [KthLargest, add, add], args: [[1, [5, 5, 5]], [5], [6]] }
+  - input: { ops: [KthLargest, add], args: [[4, [7, 7, 7]], [7]] }
+generators:
+  - group: random
+    seeds: [1, 2, 3, 4]
+    code: |
+      def gen(rng):
+          out = []
+          for _ in range(3):
+              k = rng.randint(1, 5)
+              nums = [rng.randint(-20, 20) for _ in range(rng.randint(k - 1, 10))]
+              ops, args = ["KthLargest"], [[k, nums]]
+              for _ in range(rng.randint(1, 30)):
+                  ops.append("add"); args.append([rng.randint(-20, 20)])
+              out.append({"ops": ops, "args": args})
+          return out
+  - group: stress
+    stress: true
+    seeds: [3]
+    code: |
+      def gen(rng):
+          nums = [rng.randint(-10**4, 10**4) for _ in range(10000)]
+          ops, args = ["KthLargest"], [[5000, nums]]
+          for _ in range(10000):
+              ops.append("add"); args.append([rng.randint(-10**4, 10**4)])
+          return [{"ops": ops, "args": args}]
