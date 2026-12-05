@@ -1,0 +1,62 @@
+slug: longest-rising
+title: Longest strictly rising subsequence
+topic: dp-1d
+difficulty: medium
+order: 4
+arena: true
+tags: [array, dynamic programming, binary search]
+function:
+  name: lengthOfLIS
+  params: [{ name: nums, type: "list[int]" }]
+  returns: int
+description: |
+  Given an array `nums`, return the length of its longest strictly increasing subsequence. A
+  subsequence keeps the original order but may skip elements.
+constraints: |
+  - `1 <= nums.length <= 2500`
+  - `-10^4 <= nums[i] <= 10^4`
+hints:
+  - "`best[i]`, the longest rising subsequence ending at `i`, is one more than the best `best[j]` with `j < i` and `nums[j] < nums[i]`. That is O(n^2)."
+  - For O(n log n), keep `tails[k]` as the smallest possible last value of a rising subsequence of length `k + 1`, and update it with binary search.
+starter: |
+  class Solution:
+      def lengthOfLIS(self, nums: List[int]) -> int:
+          pass
+reference: |
+  import bisect
+
+  class Solution:
+      def lengthOfLIS(self, nums):
+          tails = []
+          for x in nums:
+              i = bisect.bisect_left(tails, x)
+              if i == len(tails):
+                  tails.append(x)
+              else:
+                  tails[i] = x
+          return len(tails)
+examples:
+  - input: { nums: [10, 9, 2, 5, 3, 7, 101, 18] }
+    expected: 4
+    explanation: "2, 3, 7, 101 is one longest rising subsequence."
+  - input: { nums: [0, 1, 0, 3, 2, 3] }
+    expected: 4
+  - input: { nums: [7, 7, 7, 7] }
+    expected: 1
+tests:
+  - input: { nums: [5] }
+  - input: { nums: [1, 2, 3, 4, 5] }
+  - input: { nums: [5, 4, 3, 2, 1] }
+  - input: { nums: [4, 10, 4, 3, 8, 9] }
+generators:
+  - group: random
+    seeds: [1, 2, 3, 4]
+    code: |
+      def gen(rng):
+          return [{"nums": [rng.randint(-20, 20) for _ in range(rng.randint(1, 50))]} for _ in range(3)]
+  - group: stress
+    stress: true
+    seeds: [2]
+    code: |
+      def gen(rng):
+          return [{"nums": [rng.randint(-10**4, 10**4) for _ in range(2500)]}]

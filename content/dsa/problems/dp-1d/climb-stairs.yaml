@@ -1,0 +1,43 @@
+slug: climb-stairs
+title: Ways to climb the stairs
+topic: dp-1d
+difficulty: easy
+order: 1
+arena: true
+tags: [dynamic programming, math]
+function:
+  name: climbStairs
+  params: [{ name: n, type: int }]
+  returns: int
+description: |
+  A staircase has `n` steps. Each move climbs either 1 or 2 steps. Return the number of distinct
+  ways to reach the top.
+constraints: |
+  - `1 <= n <= 45`
+hints:
+  - Your last move to step `n` came from step `n - 1` or step `n - 2`.
+  - So `ways(n) = ways(n - 1) + ways(n - 2)`. Keep only the last two values; plain recursion without memory is exponential.
+starter: |
+  class Solution:
+      def climbStairs(self, n: int) -> int:
+          pass
+reference: |
+  class Solution:
+      def climbStairs(self, n):
+          a, b = 1, 1
+          for _ in range(n):
+              a, b = b, a + b
+          return a
+examples:
+  - input: { n: 2 }
+    expected: 2
+    explanation: "1 + 1, or 2."
+  - input: { n: 3 }
+    expected: 3
+    explanation: "1 + 1 + 1, 1 + 2, or 2 + 1."
+tests:
+  - input: { n: 1 }
+  - input: { n: 5 }
+  - input: { n: 10 }
+  - input: { n: 38 }
+  - input: { n: 45 }
