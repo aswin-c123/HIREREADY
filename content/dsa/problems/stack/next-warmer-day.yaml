@@ -1,0 +1,61 @@
+slug: next-warmer-day
+title: Days until a warmer day
+topic: stack
+difficulty: medium
+order: 3
+arena: true
+tags: [array, monotonic stack]
+function:
+  name: dailyTemperatures
+  params: [{ name: temperatures, type: "list[int]" }]
+  returns: "list[int]"
+description: |
+  `temperatures[i]` is the temperature on day `i`. Return an array `answer` where `answer[i]` is the
+  number of days you wait after day `i` for a strictly warmer day, or `0` if no warmer day comes.
+constraints: |
+  - `1 <= temperatures.length <= 10^5`
+  - `30 <= temperatures[i] <= 100`
+hints:
+  - "Checking every later day is O(n^2). Days still waiting for a warmer day form a pattern: what can you say about their temperatures?"
+  - Keep a stack of indexes whose temperatures decrease from bottom to top. A warmer day pops every colder day off the top and answers it.
+starter: |
+  class Solution:
+      def dailyTemperatures(self, temperatures: List[int]) -> List[int]:
+          pass
+reference: |
+  class Solution:
+      def dailyTemperatures(self, temperatures):
+          answer = [0] * len(temperatures)
+          stack = []
+          for i, t in enumerate(temperatures):
+              while stack and temperatures[stack[-1]] < t:
+                  j = stack.pop()
+                  answer[j] = i - j
+              stack.append(i)
+          return answer
+examples:
+  - input: { temperatures: [73, 74, 75, 71, 69, 72, 76, 73] }
+    expected: [1, 1, 4, 2, 1, 1, 0, 0]
+    explanation: "After day 2 (75) the next warmer day is day 6 (76), four days later."
+  - input: { temperatures: [30, 40, 50, 60] }
+    expected: [1, 1, 1, 0]
+  - input: { temperatures: [30, 60, 90] }
+    expected: [1, 1, 0]
+tests:
+  - input: { temperatures: [50] }
+  - input: { temperatures: [70, 70, 70] }
+  - input: { temperatures: [90, 80, 70, 100] }
+  - input: { temperatures: [55, 38, 53, 81, 61, 93, 97, 32, 43, 78] }
+generators:
+  - group: random
+    seeds: [1, 2, 3]
+    code: |
+      def gen(rng):
+          return [{"temperatures": [rng.randint(30, 100) for _ in range(rng.randint(1, 60))]} for _ in range(4)]
+  - group: stress
+    stress: true
+    seeds: [5]
+    code: |
+      def gen(rng):
+          falling = [100 - (i * 70) // 100000 for i in range(100000)]
+          return [{"temperatures": [rng.randint(30, 100) for _ in range(100000)]}, {"temperatures": falling}]

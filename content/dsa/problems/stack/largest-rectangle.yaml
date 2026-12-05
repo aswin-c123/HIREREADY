@@ -1,0 +1,71 @@
+slug: largest-rectangle
+title: Largest rectangle under a histogram
+topic: stack
+difficulty: hard
+order: 5
+arena: false
+tags: [array, monotonic stack]
+function:
+  name: largestRectangleArea
+  params: [{ name: heights, type: "list[int]" }]
+  returns: int
+description: |
+  `heights` describes a histogram whose bars are each one unit wide. Return the area of the largest
+  rectangle that fits entirely inside the histogram.
+constraints: |
+  - `1 <= heights.length <= 10^5`
+  - `0 <= heights[i] <= 10^4`
+hints:
+  - The best rectangle has the height of some bar `i`. It stretches left and right until a bar shorter than `heights[i]`.
+  - Keep a stack of indexes with increasing heights. When a shorter bar arrives, every taller bar popped from the stack now knows both of its limits, so its rectangle can be measured.
+starter: |
+  class Solution:
+      def largestRectangleArea(self, heights: List[int]) -> int:
+          pass
+reference: |
+  class Solution:
+      def largestRectangleArea(self, heights):
+          stack, best = [], 0
+          for i, h in enumerate(heights + [0]):
+              start = i
+              while stack and stack[-1][1] >= h:
+                  start, top = stack.pop()
+                  best = max(best, top * (i - start))
+              stack.append((start, h))
+          return best
+alternatives:
+  - |
+    class Solution:
+        def largestRectangleArea(self, heights):
+            n = len(heights)
+            left, right, st = [0] * n, [n] * n, []
+            for i in range(n):
+                while st and heights[st[-1]] >= heights[i]:
+                    right[st.pop()] = i
+                left[i] = st[-1] + 1 if st else 0
+                st.append(i)
+            return max(heights[i] * (right[i] - left[i]) for i in range(n))
+examples:
+  - input: { heights: [2, 1, 5, 6, 2, 3] }
+    expected: 10
+    explanation: "The bars of height 5 and 6 hold a rectangle of height 5 and width 2."
+  - input: { heights: [2, 4] }
+    expected: 4
+tests:
+  - input: { heights: [0] }
+  - input: { heights: [7] }
+  - input: { heights: [3, 3, 3, 3] }
+  - input: { heights: [1, 2, 3, 4, 5] }
+  - input: { heights: [5, 4, 1, 2] }
+generators:
+  - group: random
+    seeds: [1, 2, 3]
+    code: |
+      def gen(rng):
+          return [{"heights": [rng.randint(0, 20) for _ in range(rng.randint(1, 50))]} for _ in range(4)]
+  - group: stress
+    stress: true
+    seeds: [2]
+    code: |
+      def gen(rng):
+          return [{"heights": [rng.randint(0, 10000) for _ in range(100000)]}, {"heights": list(range(1, 100001))}]

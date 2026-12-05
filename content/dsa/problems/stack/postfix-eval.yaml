@@ -1,0 +1,96 @@
+slug: postfix-eval
+title: Evaluate a postfix expression
+topic: stack
+difficulty: medium
+order: 4
+arena: true
+tags: [array, stack, math]
+function:
+  name: evalRPN
+  params: [{ name: tokens, type: "list[str]" }]
+  returns: int
+description: |
+  `tokens` is an arithmetic expression in postfix (reverse Polish) notation: each operator comes
+  after its two operands, so `["2", "1", "+", "3", "*"]` means `(2 + 1) * 3`.
+
+  The operators are `+`, `-`, `*` and `/`. Division between integers truncates toward zero, so
+  `-7 / 2` is `-3`. Return the value of the expression.
+constraints: |
+  - `1 <= tokens.length <= 10^4`
+  - Each token is an operator or an integer in `[-200, 200]`.
+  - The expression is valid, never divides by zero, and every intermediate value fits in 32 bits.
+hints:
+  - Read the tokens left to right. When you meet an operator, which two numbers does it apply to?
+  - Push numbers on a stack. For an operator pop the right operand first, then the left one, and push the result. Use `int(a / b)` to truncate toward zero; `//` rounds down instead.
+starter: |
+  class Solution:
+      def evalRPN(self, tokens: List[str]) -> int:
+          pass
+reference: |
+  class Solution:
+      def evalRPN(self, tokens):
+          stack = []
+          for t in tokens:
+              if t in ("+", "-", "*", "/"):
+                  b = stack.pop()
+                  a = stack.pop()
+                  if t == "+":
+                      stack.append(a + b)
+                  elif t == "-":
+                      stack.append(a - b)
+                  elif t == "*":
+                      stack.append(a * b)
+                  else:
+                      q = abs(a) // abs(b)
+                      stack.append(q if (a >= 0) == (b >= 0) else -q)
+              else:
+                  stack.append(int(t))
+          return stack[0]
+examples:
+  - input: { tokens: ["2", "1", "+", "3", "*"] }
+    expected: 9
+    explanation: "(2 + 1) * 3 = 9"
+  - input: { tokens: ["4", "13", "5", "/", "+"] }
+    expected: 6
+    explanation: "4 + (13 / 5) = 4 + 2 = 6"
+  - input: { tokens: ["10", "6", "9", "3", "+", "-11", "*", "/", "*", "17", "+", "5", "+"] }
+    expected: 22
+tests:
+  - input: { tokens: ["42"] }
+  - input: { tokens: ["-7", "2", "/"] }
+  - input: { tokens: ["7", "-2", "/"] }
+  - input: { tokens: ["3", "5", "-"] }
+  - input: { tokens: ["0", "3", "/"] }
+generators:
+  - group: random
+    seeds: [1, 2, 3, 4]
+    code: |
+      def gen(rng):
+          def build(depth):
+              # returns (tokens, value) keeping values small and never dividing by zero
+              if depth == 0 or rng.random() < 0.3:
+                  v = rng.randint(-20, 20)
+                  return [str(v)], v
+              lt, lv = build(depth - 1)
+              rt, rv = build(depth - 1)
+              ops = ["+", "-", "*"] + (["/"] if rv != 0 else [])
+              op = rng.choice(ops)
+              if op == "*" and abs(lv * rv) > 10**6:
+                  op = "+"
+              if op == "+": v = lv + rv
+              elif op == "-": v = lv - rv
+              elif op == "*": v = lv * rv
+              else:
+                  q = abs(lv) // abs(rv)
+                  v = q if (lv >= 0) == (rv >= 0) else -q
+              return lt + rt + [op], v
+          return [{"tokens": build(rng.randint(1, 5))[0]} for _ in range(3)]
+  - group: stress
+    stress: true
+    seeds: [1]
+    code: |
+      def gen(rng):
+          tokens = ["1"]
+          for _ in range(4999):
+              tokens += [str(rng.randint(-200, 200)), rng.choice(["+", "-"])]
+          return [{"tokens": tokens}]
