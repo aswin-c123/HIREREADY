@@ -1,0 +1,118 @@
+slug: minimum-covering-window
+title: Minimum covering window
+topic: sliding-window
+difficulty: hard
+order: 5
+arena: false
+tags: [string, sliding window, hash map]
+function:
+  name: minWindow
+  params: [{ name: s, type: str }, { name: t, type: str }]
+  returns: str
+description: |
+  Given strings `s` and `t`, return the shortest substring of `s` that contains every character of
+  `t`, counting repeats: if `t` has two `a`, the window needs two `a` as well.
+
+  If no window works, return `""`. When a window exists, the shortest one is unique.
+constraints: |
+  - `1 <= s.length, t.length <= 10^5`
+  - `s` and `t` hold English letters.
+hints:
+  - Expand the right edge until the window covers `t`, then shrink the left edge as long as it still covers `t`, recording the shortest window seen.
+  - Track how many characters of `t` are still missing, so checking "does the window cover t?" is O(1) instead of comparing whole count tables.
+starter: |
+  class Solution:
+      def minWindow(self, s: str, t: str) -> str:
+          pass
+reference: |
+  class Solution:
+      def minWindow(self, s, t):
+          need = {}
+          for ch in t:
+              need[ch] = need.get(ch, 0) + 1
+          missing = len(t)
+          left, best = 0, (0, -1)
+          for right, ch in enumerate(s):
+              if need.get(ch, 0) > 0:
+                  missing -= 1
+              need[ch] = need.get(ch, 0) - 1
+              while missing == 0:
+                  if best[1] < 0 or right - left < best[1] - best[0]:
+                      best = (left, right)
+                  need[s[left]] += 1
+                  if need[s[left]] > 0:
+                      missing += 1
+                  left += 1
+          return s[best[0]: best[1] + 1]
+alternatives:
+  - |
+    # scans the reversed string, so on a tie it would return the rightmost window
+    class Solution:
+        def minWindow(self, s, t):
+            r = s[::-1]
+            need = {}
+            for ch in t:
+                need[ch] = need.get(ch, 0) + 1
+            missing, left, best = len(t), 0, None
+            for right, ch in enumerate(r):
+                if need.get(ch, 0) > 0:
+                    missing -= 1
+                need[ch] = need.get(ch, 0) - 1
+                while missing == 0:
+                    if best is None or right - left < best[1] - best[0]:
+                        best = (left, right)
+                    need[r[left]] += 1
+                    if need[r[left]] > 0:
+                        missing += 1
+                    left += 1
+            return "" if best is None else r[best[0]: best[1] + 1][::-1]
+examples:
+  - input: { s: ADOBECODEBANC, t: ABC }
+    expected: BANC
+    explanation: '"BANC" holds A, B and C, and no shorter window does.'
+  - input: { s: a, t: a }
+    expected: a
+  - input: { s: a, t: aa }
+    expected: ""
+    explanation: "t needs two a, but s has only one."
+tests:
+  - input: { s: ab, t: b }
+  - input: { s: abc, t: d }
+  - input: { s: aaflslflsldkalskaaa, t: aaa }
+  - input: { s: xyzAbBcCaZ, t: aBC }
+generators:
+  - group: random
+    seeds: [1, 2, 3, 4]
+    code: |
+      def gen(rng):
+          def windows(s, t):
+              # all shortest covering windows, by brute force
+              from collections import Counter
+              need = Counter(t)
+              found = []
+              for i in range(len(s)):
+                  c = Counter()
+                  for j in range(i, len(s)):
+                      c[s[j]] += 1
+                      if all(c[x] >= n for x, n in need.items()):
+                          found.append(s[i:j + 1])
+                          break
+              if not found:
+                  return []
+              m = min(map(len, found))
+              return [w for w in found if len(w) == m]
+          out = []
+          while len(out) < 3:
+              s = "".join(rng.choice("abcd") for _ in range(rng.randint(1, 25)))
+              t = "".join(rng.choice("abc") for _ in range(rng.randint(1, 4)))
+              if len(windows(s, t)) <= 1:  # keep only cases with a unique answer
+                  out.append({"s": s, "t": t})
+          return out
+  - group: stress
+    stress: true
+    seeds: [1]
+    code: |
+      def gen(rng):
+          s = "".join(rng.choice("abcdefghijklmnopqrstuvwxy") for _ in range(100000))
+          s = s[:70000] + "Z" + s[70000:]
+          return [{"s": s, "t": "Z"}, {"s": "c" * 50000 + "aB" + "c" * 49998, "t": "aB"}]

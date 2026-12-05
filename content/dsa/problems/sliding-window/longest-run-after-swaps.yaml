@@ -1,0 +1,83 @@
+slug: longest-run-after-swaps
+title: Longest run after k swaps
+topic: sliding-window
+difficulty: medium
+order: 3
+arena: true
+tags: [string, sliding window]
+function:
+  name: characterReplacement
+  params: [{ name: s, type: str }, { name: k, type: int }]
+  returns: int
+description: |
+  `s` holds uppercase English letters. You may change any character to any other uppercase letter,
+  at most `k` times in total.
+
+  Return the length of the longest substring of one repeated letter you can make.
+constraints: |
+  - `1 <= s.length <= 10^5`
+  - `0 <= k <= s.length`
+hints:
+  - A window can become one letter when `window length - count of its most common letter <= k`.
+  - Grow the window to the right and shrink it from the left while the condition fails, tracking letter counts. The best window length is the answer.
+starter: |
+  class Solution:
+      def characterReplacement(self, s: str, k: int) -> int:
+          pass
+reference: |
+  class Solution:
+      def characterReplacement(self, s, k):
+          count, left, top, best = {}, 0, 0, 0
+          for right, ch in enumerate(s):
+              count[ch] = count.get(ch, 0) + 1
+              top = max(top, count[ch])
+              while right - left + 1 - top > k:
+                  count[s[left]] -= 1
+                  left += 1
+              best = max(best, right - left + 1)
+          return best
+alternatives:
+  - |
+    class Solution:
+        def characterReplacement(self, s, k):
+            best = 0
+            for target in set(s):
+                left = bad = 0
+                for right, ch in enumerate(s):
+                    bad += ch != target
+                    while bad > k:
+                        bad -= s[left] != target
+                        left += 1
+                    best = max(best, right - left + 1)
+            return best
+examples:
+  - input: { s: ABAB, k: 2 }
+    expected: 4
+    explanation: "Change both A to B (or both B to A)."
+  - input: { s: AABABBA, k: 1 }
+    expected: 4
+    explanation: 'Change the middle A to B to get "BBBB".'
+tests:
+  - input: { s: A, k: 0 }
+  - input: { s: ABCDE, k: 0 }
+  - input: { s: ABCDE, k: 5 }
+  - input: { s: AAAA, k: 2 }
+  - input: { s: ABBB, k: 2 }
+generators:
+  - group: random
+    seeds: [1, 2, 3]
+    code: |
+      def gen(rng):
+          out = []
+          for _ in range(4):
+              s = "".join(rng.choice("ABC") for _ in range(rng.randint(1, 50)))
+              out.append({"s": s, "k": rng.randint(0, min(5, len(s)))})
+          return out
+  - group: stress
+    stress: true
+    seeds: [6]
+    code: |
+      def gen(rng):
+          import string
+          s = "".join(rng.choice(string.ascii_uppercase) for _ in range(100000))
+          return [{"s": s, "k": 1000}]

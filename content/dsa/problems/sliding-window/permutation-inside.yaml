@@ -1,0 +1,77 @@
+slug: permutation-inside
+title: Permutation inside a string
+topic: sliding-window
+difficulty: medium
+order: 4
+arena: true
+tags: [string, sliding window, hash map]
+function:
+  name: checkInclusion
+  params: [{ name: s1, type: str }, { name: s2, type: str }]
+  returns: bool
+description: |
+  Given two lowercase strings `s1` and `s2`, return `true` if some rearrangement of `s1` appears as
+  a contiguous substring of `s2`, and `false` otherwise.
+constraints: |
+  - `1 <= s1.length, s2.length <= 10^4`
+  - Both strings hold lowercase English letters only.
+hints:
+  - A substring is a rearrangement of `s1` exactly when it has the same letter counts.
+  - Slide a window of length `len(s1)` over `s2`, adding the new letter and removing the old one, and compare the two count arrays.
+starter: |
+  class Solution:
+      def checkInclusion(self, s1: str, s2: str) -> bool:
+          pass
+reference: |
+  class Solution:
+      def checkInclusion(self, s1, s2):
+          n = len(s1)
+          if n > len(s2):
+              return False
+          need = [0] * 26
+          have = [0] * 26
+          for ch in s1:
+              need[ord(ch) - 97] += 1
+          for i, ch in enumerate(s2):
+              have[ord(ch) - 97] += 1
+              if i >= n:
+                  have[ord(s2[i - n]) - 97] -= 1
+              if have == need:
+                  return True
+          return False
+examples:
+  - input: { s1: ab, s2: eidbaooo }
+    expected: true
+    explanation: '"ba" is a rearrangement of "ab".'
+  - input: { s1: ab, s2: eidboaoo }
+    expected: false
+tests:
+  - input: { s1: a, s2: a }
+  - input: { s1: abc, s2: ab }
+  - input: { s1: adc, s2: dcda }
+  - input: { s1: hello, s2: ooolleoooleh }
+  - input: { s1: aab, s2: abab }
+generators:
+  - group: random
+    seeds: [1, 2, 3]
+    code: |
+      def gen(rng):
+          out = []
+          for k in range(4):
+              s1 = "".join(rng.choice("abc") for _ in range(rng.randint(1, 5)))
+              s2 = "".join(rng.choice("abcd") for _ in range(rng.randint(1, 30)))
+              if k % 2:
+                  p = list(s1)
+                  rng.shuffle(p)
+                  i = rng.randint(0, len(s2))
+                  s2 = s2[:i] + "".join(p) + s2[i:]
+              out.append({"s1": s1, "s2": s2})
+          return out
+  - group: stress
+    stress: true
+    seeds: [2]
+    code: |
+      def gen(rng):
+          s1 = "".join(rng.choice("abcdefghij") for _ in range(5000))
+          s2 = "".join(rng.choice("abcdefghij") for _ in range(10000))
+          return [{"s1": s1, "s2": s2}, {"s1": s1, "s2": s2[:2500] + s1[::-1] + s2[:2500]}]

@@ -1,0 +1,63 @@
+slug: longest-unique-window
+title: Longest unique window
+topic: sliding-window
+difficulty: medium
+order: 2
+arena: true
+tags: [string, sliding window, hash map]
+function:
+  name: lengthOfLongestSubstring
+  params: [{ name: s, type: str }]
+  returns: int
+description: |
+  Given a string `s`, return the length of the longest contiguous substring in which no character
+  appears twice.
+constraints: |
+  - `0 <= s.length <= 5 * 10^4`
+  - `s` holds letters, digits, symbols and spaces.
+hints:
+  - Keep a window that never holds a repeated character.
+  - Store the last index of each character. On a repeat inside the window, move the left edge just past it. Each index is visited once, so the pass is O(n).
+starter: |
+  class Solution:
+      def lengthOfLongestSubstring(self, s: str) -> int:
+          pass
+reference: |
+  class Solution:
+      def lengthOfLongestSubstring(self, s):
+          last, left, best = {}, 0, 0
+          for right, ch in enumerate(s):
+              if ch in last and last[ch] >= left:
+                  left = last[ch] + 1
+              last[ch] = right
+              best = max(best, right - left + 1)
+          return best
+examples:
+  - input: { s: abcabcbb }
+    expected: 3
+    explanation: '"abc" is the longest window with no repeats.'
+  - input: { s: bbbbb }
+    expected: 1
+  - input: { s: pwwkew }
+    expected: 3
+    explanation: '"wke" works. "pwke" is not contiguous.'
+tests:
+  - input: { s: "" }
+  - input: { s: " " }
+  - input: { s: dvdf }
+  - input: { s: abba }
+  - input: { s: "tmmzuxt" }
+generators:
+  - group: random
+    seeds: [1, 2, 3]
+    code: |
+      def gen(rng):
+          return [{"s": "".join(rng.choice("abcdef ") for _ in range(rng.randint(0, 60)))} for _ in range(4)]
+  - group: stress
+    stress: true
+    seeds: [4]
+    code: |
+      def gen(rng):
+          import string
+          alpha = string.ascii_letters + string.digits + "!@#$%^&*() "
+          return [{"s": "".join(rng.choice(alpha) for _ in range(50000))}, {"s": (alpha * 1000)[:50000]}]
