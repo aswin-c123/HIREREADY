@@ -1,0 +1,92 @@
+slug: tree-depth
+title: Depth of a binary tree
+topic: trees
+difficulty: easy
+order: 1
+arena: true
+tags: [tree, depth-first search, breadth-first search]
+function:
+  name: maxDepth
+  params: [{ name: root, type: TreeNode }]
+  returns: int
+description: |
+  Given the `root` of a binary tree, return its depth: the number of nodes on the longest path
+  from the root down to a leaf.
+
+  Each node is a `TreeNode` with fields `val`, `left` and `right`. In the tests a tree is written
+  in level order, with `null` where a child is missing, so `[3, 9, 20, null, null, 15, 7]` is a
+  root 3 with children 9 and 20, where 20 has children 15 and 7.
+constraints: |
+  - The tree has between `0` and `10^4` nodes.
+  - `-100 <= Node.val <= 100`
+hints:
+  - The depth of a tree is one more than the depth of its deeper subtree.
+  - Recursion is the short answer. For a very deep tree, a level-by-level walk with a queue avoids the recursion limit.
+starter: |
+  # class TreeNode:
+  #     def __init__(self, val=0, left=None, right=None):
+  #         self.val = val
+  #         self.left = left
+  #         self.right = right
+  class Solution:
+      def maxDepth(self, root: Optional[TreeNode]) -> int:
+          pass
+reference: |
+  class Solution:
+      def maxDepth(self, root):
+          depth, level = 0, [root] if root else []
+          while level:
+              depth += 1
+              level = [c for n in level for c in (n.left, n.right) if c]
+          return depth
+examples:
+  - input: { root: [3, 9, 20, null, null, 15, 7] }
+    expected: 3
+  - input: { root: [1, null, 2] }
+    expected: 2
+tests:
+  - input: { root: [] }
+  - input: { root: [0] }
+  - input: { root: [1, 2, null, 3, null, 4, null, 5] }
+  - input: { root: [1, 2, 3, 4, 5, 6, 7] }
+generators:
+  - group: random
+    seeds: [1, 2, 3]
+    code: |
+      def gen(rng):
+          def level_order(n):
+              # grow a random tree of n nodes, then write it in level order
+              if n == 0:
+                  return []
+              kids = {0: [None, None]}
+              for i in range(1, n):
+                  while True:
+                      p = rng.randrange(i)
+                      side = rng.randrange(2)
+                      if kids[p][side] is None:
+                          kids[p][side] = i
+                          kids[i] = [None, None]
+                          break
+              out, q = [], [0]
+              while q:
+                  x = q.pop(0)
+                  if x is None:
+                      out.append(None)
+                      continue
+                  out.append(rng.randint(-100, 100))
+                  q.extend(kids[x])
+              while out and out[-1] is None:
+                  out.pop()
+              return out
+          return [{"root": level_order(rng.randint(0, 40))} for _ in range(4)]
+  - group: stress
+    stress: true
+    seeds: [1]
+    code: |
+      def gen(rng):
+          chain = [1]
+          for _ in range(1999):
+              chain += [1, None]
+          while chain[-1] is None:
+              chain.pop()
+          return [{"root": chain}]

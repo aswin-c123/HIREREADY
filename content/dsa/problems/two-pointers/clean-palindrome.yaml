@@ -1,0 +1,75 @@
+slug: clean-palindrome
+title: Clean palindrome
+topic: two-pointers
+difficulty: easy
+order: 1
+arena: true
+tags: [string, two pointers]
+function:
+  name: isPalindrome
+  params: [{ name: s, type: str }]
+  returns: bool
+description: |
+  A phrase is a palindrome if, after converting every uppercase letter to lowercase and removing
+  every character that is not a letter or a digit, it reads the same forwards and backwards.
+
+  Given a string `s`, return `true` if it is a palindrome and `false` otherwise.
+constraints: |
+  - `1 <= s.length <= 2 * 10^5`
+  - `s` contains printable ASCII characters only.
+hints:
+  - Building a cleaned copy is fine, but you can do it in O(1) extra space.
+  - Put one pointer at each end, skip characters that are not letters or digits, and compare lowercase forms as the pointers move inwards.
+starter: |
+  class Solution:
+      def isPalindrome(self, s: str) -> bool:
+          pass
+reference: |
+  class Solution:
+      def isPalindrome(self, s):
+          i, j = 0, len(s) - 1
+          while i < j:
+              while i < j and not s[i].isalnum():
+                  i += 1
+              while i < j and not s[j].isalnum():
+                  j -= 1
+              if s[i].lower() != s[j].lower():
+                  return False
+              i, j = i + 1, j - 1
+          return True
+examples:
+  - input: { s: "A man, a plan, a canal: Panama" }
+    expected: true
+    explanation: 'Cleaned, it reads "amanaplanacanalpanama", the same in both directions.'
+  - input: { s: "race a car" }
+    expected: false
+  - input: { s: " " }
+    expected: true
+    explanation: "Nothing is left after cleaning, and an empty string is a palindrome."
+tests:
+  - input: { s: "0P" }
+  - input: { s: "ab_a" }
+  - input: { s: "a." }
+  - input: { s: ".,,;" }
+  - input: { s: "No 'x' in Nixon" }
+generators:
+  - group: random
+    seeds: [1, 2, 3]
+    code: |
+      def gen(rng):
+          alpha = "abcAB01 ,.:'"
+          out = []
+          for k in range(4):
+              half = "".join(rng.choice(alpha) for _ in range(rng.randint(1, 40)))
+              s = half + half[::-1]
+              if k % 2:
+                  s = s[:len(s) // 2] + rng.choice("xyz") + s[len(s) // 2 + 1:]
+              out.append({"s": s})
+          return out
+  - group: stress
+    stress: true
+    seeds: [9]
+    code: |
+      def gen(rng):
+          half = "".join(rng.choice("ab, ") for _ in range(100000))
+          return [{"s": half + half[::-1]}]

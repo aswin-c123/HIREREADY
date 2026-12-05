@@ -1,0 +1,60 @@
+slug: reverse-a-list
+title: Reverse a linked list
+topic: linked-list
+difficulty: easy
+order: 1
+arena: true
+tags: [linked list]
+function:
+  name: reverseList
+  params: [{ name: head, type: ListNode }]
+  returns: ListNode
+description: |
+  Given the `head` of a singly linked list, reverse the list and return the new head.
+
+  Each node is a `ListNode` with fields `val` and `next`. In the tests a list is written as an
+  array of its values, so `[1, 2, 3]` is `1 -> 2 -> 3`.
+constraints: |
+  - The list has between `0` and `5000` nodes.
+  - `-5000 <= Node.val <= 5000`
+hints:
+  - Walk the list once and turn each `next` pointer around. What do you need to remember so you do not lose the rest of the list?
+  - Keep `prev`, `cur` and `nxt`. Save `cur.next`, point it at `prev`, then move both forward.
+starter: |
+  # class ListNode:
+  #     def __init__(self, val=0, next=None):
+  #         self.val = val
+  #         self.next = next
+  class Solution:
+      def reverseList(self, head: Optional[ListNode]) -> Optional[ListNode]:
+          pass
+reference: |
+  class Solution:
+      def reverseList(self, head):
+          prev = None
+          while head:
+              head.next, prev, head = prev, head, head.next
+          return prev
+examples:
+  - input: { head: [1, 2, 3, 4, 5] }
+    expected: [5, 4, 3, 2, 1]
+  - input: { head: [1, 2] }
+    expected: [2, 1]
+  - input: { head: [] }
+    expected: []
+tests:
+  - input: { head: [7] }
+  - input: { head: [1, 1, 2, 2] }
+  - input: { head: [-5000, 0, 5000] }
+generators:
+  - group: random
+    seeds: [1, 2, 3]
+    code: |
+      def gen(rng):
+          return [{"head": [rng.randint(-5000, 5000) for _ in range(rng.randint(0, 40))]} for _ in range(4)]
+  - group: stress
+    stress: true
+    seeds: [3]
+    code: |
+      def gen(rng):
+          return [{"head": [rng.randint(-5000, 5000) for _ in range(5000)]}]

@@ -1,0 +1,59 @@
+slug: best-day-to-sell
+title: Best day to sell stock
+topic: sliding-window
+difficulty: easy
+order: 1
+arena: true
+tags: [array, sliding window]
+function:
+  name: maxProfit
+  params: [{ name: prices, type: "list[int]" }]
+  returns: int
+description: |
+  `prices[i]` is the price of a stock on day `i`. You may buy one share on one day and sell it on
+  a later day.
+
+  Return the largest profit you can make. If no trade makes a profit, return `0`.
+constraints: |
+  - `1 <= prices.length <= 10^5`
+  - `0 <= prices[i] <= 10^4`
+hints:
+  - For each selling day, the best buying day is the cheapest day before it.
+  - Scan once, keeping the lowest price seen so far and the best profit so far.
+starter: |
+  class Solution:
+      def maxProfit(self, prices: List[int]) -> int:
+          pass
+reference: |
+  class Solution:
+      def maxProfit(self, prices):
+          low, best = prices[0], 0
+          for p in prices:
+              low = min(low, p)
+              best = max(best, p - low)
+          return best
+examples:
+  - input: { prices: [7, 1, 5, 3, 6, 4] }
+    expected: 5
+    explanation: "Buy on day 1 at 1 and sell on day 4 at 6, for a profit of 5."
+  - input: { prices: [7, 6, 4, 3, 1] }
+    expected: 0
+    explanation: "Prices only fall, so the best choice is not to trade."
+tests:
+  - input: { prices: [5] }
+  - input: { prices: [2, 4, 1] }
+  - input: { prices: [3, 3, 3] }
+  - input: { prices: [1, 2] }
+  - input: { prices: [2, 1, 2, 1, 0, 1, 2] }
+generators:
+  - group: random
+    seeds: [1, 2, 3]
+    code: |
+      def gen(rng):
+          return [{"prices": [rng.randint(0, 100) for _ in range(rng.randint(1, 50))]} for _ in range(4)]
+  - group: stress
+    stress: true
+    seeds: [11]
+    code: |
+      def gen(rng):
+          return [{"prices": [rng.randint(0, 10000) for _ in range(100000)]}]

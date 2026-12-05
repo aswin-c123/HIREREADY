@@ -1,0 +1,34 @@
+# DSA roadmap: topics, their position on the graph (px) and prerequisite edges.
+topics:
+  - { slug: arrays-hashing,   name: Arrays and hashing, x: 315, y: 0 }
+  - { slug: two-pointers,     name: Two pointers,       x: 135, y: 112 }
+  - { slug: stack,            name: Stack,              x: 495, y: 112 }
+  - { slug: binary-search,    name: Binary search,      x: 0,   y: 224 }
+  - { slug: sliding-window,   name: Sliding window,     x: 210, y: 224 }
+  - { slug: linked-list,      name: Linked list,        x: 420, y: 224 }
+  - { slug: trees,            name: Trees,              x: 210, y: 336 }
+  - { slug: tries,            name: Tries,              x: 0,   y: 448 }
+  - { slug: heap,             name: Heap,               x: 210, y: 448 }
+  - { slug: backtracking,     name: Backtracking,       x: 420, y: 448 }
+  - { slug: graphs,           name: Graphs,             x: 210, y: 560 }
+  - { slug: dp-1d,            name: 1-D DP,             x: 525, y: 560 }
+  - { slug: advanced-graphs,  name: Advanced graphs,    x: 0,   y: 672 }
+  - { slug: dp-2d,            name: 2-D DP,             x: 420, y: 672 }
+  - { slug: bit-manipulation, name: Bit manipulation,   x: 630, y: 672 }
+edges:
+  - [arrays-hashing, two-pointers]
+  - [arrays-hashing, stack]
+  - [two-pointers, binary-search]
+  - [two-pointers, sliding-window]
+  - [two-pointers, linked-list]
+  - [binary-search, trees]
+  - [linked-list, trees]
+  - [trees, tries]
+  - [trees, heap]
+  - [trees, backtracking]
+  - [backtracking, graphs]
+  - [backtracking, dp-1d]
+  - [graphs, advanced-graphs]
+  - [graphs, dp-2d]
+  - [dp-1d, dp-2d]
+  - [dp-1d, bit-manipulation]

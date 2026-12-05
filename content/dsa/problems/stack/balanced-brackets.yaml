@@ -1,0 +1,79 @@
+slug: balanced-brackets
+title: Balanced brackets
+topic: stack
+difficulty: easy
+order: 1
+arena: true
+tags: [string, stack]
+function:
+  name: isValid
+  params: [{ name: s, type: str }]
+  returns: bool
+description: |
+  Given a string `s` made only of the characters `(`, `)`, `{`, `}`, `[` and `]`, decide whether
+  it is balanced.
+
+  A string is balanced when every opening bracket is closed by the same type of bracket, and
+  brackets close in the reverse order they were opened.
+constraints: |
+  - `1 <= s.length <= 10^4`
+  - `s` contains only `()[]{}`.
+hints:
+  - The most recently opened bracket must be the first one closed. Which structure gives you the most recent item first?
+  - Push each opening bracket. On a closing bracket, the top of the stack must be its partner. At the end the stack must be empty.
+starter: |
+  class Solution:
+      def isValid(self, s: str) -> bool:
+          pass
+reference: |
+  class Solution:
+      def isValid(self, s):
+          pair = {")": "(", "]": "[", "}": "{"}
+          stack = []
+          for ch in s:
+              if ch in pair:
+                  if not stack or stack.pop() != pair[ch]:
+                      return False
+              else:
+                  stack.append(ch)
+          return not stack
+examples:
+  - input: { s: "()" }
+    expected: true
+  - input: { s: "()[]{}" }
+    expected: true
+  - input: { s: "(]" }
+    expected: false
+  - input: { s: "([{}])" }
+    expected: true
+tests:
+  - input: { s: "(" }
+  - input: { s: ")" }
+  - input: { s: "([)]" }
+  - input: { s: "((" }
+  - input: { s: "{[]}()" }
+generators:
+  - group: random
+    seeds: [1, 2, 3]
+    code: |
+      def gen(rng):
+          def balanced(n):
+              if n == 0:
+                  return ""
+              o, c = rng.choice([("(", ")"), ("[", "]"), ("{", "}")])
+              k = rng.randint(0, n - 1)
+              return o + balanced(k) + c + balanced(n - 1 - k)
+          out = []
+          for k in range(4):
+              s = balanced(rng.randint(1, 30))
+              if k % 2:
+                  i = rng.randrange(len(s))
+                  s = s[:i] + rng.choice("([{)]}") + s[i + 1:]
+              out.append({"s": s})
+          return out
+  - group: stress
+    stress: true
+    seeds: [5]
+    code: |
+      def gen(rng):
+          return [{"s": "([{" * 1666 + "}])" * 1666}, {"s": "(" * 10000}]
