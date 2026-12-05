@@ -103,7 +103,7 @@ services:
     command:
       - |
         while true; do
-          pg_dump --no-owner | gzip > /backups/hireready-$$(date +%F).sql.gz && echo "backup ok $$(date)"
+          pg_dump --no-owner --clean --if-exists | gzip > /backups/hireready-$$(date +%F).sql.gz && echo "backup ok $$(date)"
           find /backups -name 'hireready-*.sql.gz' -mtime +14 -delete
           sleep 86400
         done

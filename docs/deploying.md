@@ -61,10 +61,12 @@ c restart web
 ls ~/hireready/backups   # nightly database dumps, last 14 days
 ```
 
-Restore a backup (replaces all data):
+Restore a backup (replaces all data with the backup's):
 
 ```bash
-gunzip -c ~/hireready/backups/hireready-2026-12-06.sql.gz | c exec -T postgres psql -U hireready -d hireready
+c stop web api
+gunzip -c ~/hireready/backups/hireready-2026-12-06.sql.gz | c exec -T postgres psql -v ON_ERROR_STOP=1 -q -U hireready -d hireready
+c start api web
 ```
 
 ## Moving to a real domain later
@@ -76,4 +78,8 @@ on the server, and run `deploy/deploy.sh` again.
 
 - Run and Submit share a budget of 15 per minute per user.
 - The runner executes 3 solutions at a time (`RUNNER_WORKERS` in `.env`); the rest queue.
-- Oracle may reclaim free instances that stay idle for a long time. A used site is not idle.
+- Oracle may stop an Always Free instance it considers idle. Idle means that over 7 days its
+  95th-percentile CPU, network and (on Ampere) memory use all stay under 20%. A site used by a few
+  people easily looks idle. A stopped instance can be started again from the console, and its disk
+  and data are kept. Oracle words this rule as applying to Always Free (not upgraded) accounts.
+  Upgrading to Pay As You Go keeps the free resources free; check Oracle's current terms first.
