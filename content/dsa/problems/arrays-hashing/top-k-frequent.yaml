@@ -1,0 +1,77 @@
+slug: top-k-frequent
+title: The k most frequent values
+topic: arrays-hashing
+difficulty: medium
+order: 4
+arena: true
+comparator: unordered
+tags: [array, hash map, bucket sort, heap]
+function:
+  name: topKFrequent
+  params: [{ name: nums, type: "list[int]" }, { name: k, type: int }]
+  returns: "list[int]"
+description: |
+  Given an array of integers `nums` and an integer `k`, return the `k` values that appear most
+  often. Return them in any order.
+
+  The answer is unique: the `k`-th and `(k+1)`-th most frequent values never tie.
+constraints: |
+  - `1 <= nums.length <= 10^5`
+  - `-10^4 <= nums[i] <= 10^4`
+  - `1 <= k <=` the number of distinct values
+hints:
+  - Count how often each value appears first. The question is then how to pick the k largest counts.
+  - Sorting the counts is O(n log n). For O(n), put each value in a bucket indexed by its count, then read the buckets from the highest count down.
+starter: |
+  class Solution:
+      def topKFrequent(self, nums: List[int], k: int) -> List[int]:
+          pass
+reference: |
+  class Solution:
+      def topKFrequent(self, nums, k):
+          count = {}
+          for x in nums:
+              count[x] = count.get(x, 0) + 1
+          buckets = [[] for _ in range(len(nums) + 1)]
+          for x, c in count.items():
+              buckets[c].append(x)
+          out = []
+          for c in range(len(buckets) - 1, 0, -1):
+              out.extend(buckets[c])
+              if len(out) >= k:
+                  return out[:k]
+          return out
+examples:
+  - input: { nums: [1, 1, 1, 2, 2, 3], k: 2 }
+    expected: [1, 2]
+    explanation: "1 appears three times and 2 twice, more than any other value."
+  - input: { nums: [1], k: 1 }
+    expected: [1]
+tests:
+  - input: { nums: [4, 4, 4, 4, -1, -1, 9], k: 1 }
+  - input: { nums: [5, 3, 5, 3, 5, 7], k: 2 }
+  - input: { nums: [2, 2, 1], k: 2 }
+  - input: { nums: [-10000, -10000, 10000], k: 1 }
+generators:
+  - group: random
+    seeds: [1, 2, 3, 4]
+    code: |
+      def gen(rng):
+          out = []
+          for _ in range(3):
+              d = rng.randint(1, 12)
+              values = rng.sample(range(-100, 100), d)
+              counts = rng.sample(range(1, 30), d)  # distinct counts, so no ties anywhere
+              nums = [v for v, c in zip(values, counts) for _ in range(c)]
+              rng.shuffle(nums)
+              out.append({"nums": nums, "k": rng.randint(1, d)})
+          return out
+  - group: stress
+    stress: true
+    seeds: [9]
+    code: |
+      def gen(rng):
+          values = rng.sample(range(-10000, 10000), 440)
+          nums = [v for i, v in enumerate(values) for _ in range(i + 1)]
+          rng.shuffle(nums)
+          return [{"nums": nums, "k": 10}]

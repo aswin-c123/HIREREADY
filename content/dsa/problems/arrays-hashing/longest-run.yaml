@@ -1,0 +1,65 @@
+slug: longest-run
+title: Longest run of consecutive values
+topic: arrays-hashing
+difficulty: medium
+order: 6
+arena: true
+tags: [array, hash set]
+function:
+  name: longestConsecutive
+  params: [{ name: nums, type: "list[int]" }]
+  returns: int
+description: |
+  Given an unsorted array of integers `nums`, return the length of the longest run of consecutive
+  values, such as `4, 5, 6, 7`. The values can appear anywhere in the array.
+
+  Solve it in O(n) time.
+constraints: |
+  - `0 <= nums.length <= 10^5`
+  - `-10^9 <= nums[i] <= 10^9`
+hints:
+  - Sorting gives O(n log n). With a set you can test "is x + 1 present?" in O(1).
+  - Only start counting from values `x` where `x - 1` is not in the set. Each run is then walked exactly once.
+starter: |
+  class Solution:
+      def longestConsecutive(self, nums: List[int]) -> int:
+          pass
+reference: |
+  class Solution:
+      def longestConsecutive(self, nums):
+          seen = set(nums)
+          best = 0
+          for x in seen:
+              if x - 1 not in seen:
+                  y = x
+                  while y + 1 in seen:
+                      y += 1
+                  best = max(best, y - x + 1)
+          return best
+examples:
+  - input: { nums: [100, 4, 200, 1, 3, 2] }
+    expected: 4
+    explanation: "1, 2, 3 and 4 form the longest run."
+  - input: { nums: [0, 3, 7, 2, 5, 8, 4, 6, 0, 1] }
+    expected: 9
+tests:
+  - input: { nums: [] }
+  - input: { nums: [5] }
+  - input: { nums: [1, 2, 0, 1] }
+  - input: { nums: [-1, -2, -3, 10, 11] }
+  - input: { nums: [1000000000, -1000000000] }
+generators:
+  - group: random
+    seeds: [1, 2, 3]
+    code: |
+      def gen(rng):
+          return [{"nums": [rng.randint(-30, 30) for _ in range(rng.randint(0, 40))]} for _ in range(4)]
+  - group: stress
+    stress: true
+    seeds: [3]
+    code: |
+      def gen(rng):
+          nums = list(range(-50000, 50000))
+          rng.shuffle(nums)
+          gaps = rng.sample(range(-10**9, 10**9), 100000)
+          return [{"nums": nums}, {"nums": gaps}]

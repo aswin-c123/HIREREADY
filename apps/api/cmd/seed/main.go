@@ -119,6 +119,7 @@ func main() {
 	dir := flag.String("dir", "", "content directory (default: content/dsa at the repo root)")
 	dry := flag.Bool("dry", false, "validate and compute expected outputs, write nothing")
 	only := flag.String("only", "", "import only this problem slug (topics are always imported)")
+	topic := flag.String("topic", "", "import only the problems of this topic slug")
 	flag.Parse()
 
 	cfg, err := config.Load()
@@ -151,15 +152,15 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	if *only != "" {
+	if *only != "" || *topic != "" {
 		var keep []*problem
 		for _, p := range probs {
-			if p.Slug == *only {
+			if (*only == "" || p.Slug == *only) && (*topic == "" || p.Topic == *topic) {
 				keep = append(keep, p)
 			}
 		}
 		if len(keep) == 0 {
-			log.Fatalf("no problem with slug %q", *only)
+			log.Fatalf("no problem matches -only %q -topic %q", *only, *topic)
 		}
 		probs = keep
 	}

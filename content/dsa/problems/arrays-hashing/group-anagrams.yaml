@@ -1,0 +1,74 @@
+slug: group-anagrams
+title: Group the anagrams
+topic: arrays-hashing
+difficulty: medium
+order: 3
+arena: true
+comparator: unordered_deep
+tags: [string, hash map, sorting]
+function:
+  name: groupAnagrams
+  params: [{ name: strs, type: "list[str]" }]
+  returns: "list[list[str]]"
+description: |
+  Given a list of lowercase words `strs`, group the words that are anagrams of each other: words
+  that use exactly the same letters the same number of times.
+
+  Return the groups in any order, and the words inside each group in any order.
+constraints: |
+  - `1 <= strs.length <= 10^4`
+  - `0 <= strs[i].length <= 100`
+  - `strs[i]` holds lowercase English letters only.
+hints:
+  - Two words are anagrams exactly when they look the same after sorting their letters.
+  - Use a map from a key that all anagrams share (the sorted word, or a count of each letter) to the list of words with that key.
+starter: |
+  class Solution:
+      def groupAnagrams(self, strs: List[str]) -> List[List[str]]:
+          pass
+reference: |
+  class Solution:
+      def groupAnagrams(self, strs):
+          groups = {}
+          for w in strs:
+              groups.setdefault("".join(sorted(w)), []).append(w)
+          return list(groups.values())
+examples:
+  - input: { strs: [eat, tea, tan, ate, nat, bat] }
+    expected: [[bat], [nat, tan], [ate, eat, tea]]
+    explanation: '"eat", "tea" and "ate" share the letters a, e, t. "tan" and "nat" share a, n, t.'
+  - input: { strs: [""] }
+    expected: [[""]]
+  - input: { strs: [a] }
+    expected: [[a]]
+tests:
+  - input: { strs: [ab, ba, abc, cab, bca, b] }
+  - input: { strs: [aab, aba, abb] }
+  - input: { strs: ["", "", x] }
+  - input: { strs: [listen, silent, enlist, google, gogole] }
+generators:
+  - group: random
+    seeds: [1, 2, 3]
+    code: |
+      def gen(rng):
+          out = []
+          for _ in range(3):
+              bases = ["".join(rng.choice("abcde") for _ in range(rng.randint(1, 5))) for _ in range(rng.randint(1, 6))]
+              strs = []
+              for _ in range(rng.randint(1, 25)):
+                  w = list(rng.choice(bases))
+                  rng.shuffle(w)
+                  strs.append("".join(w))
+              out.append({"strs": strs})
+          return out
+  - group: stress
+    stress: true
+    seeds: [7]
+    code: |
+      def gen(rng):
+          strs = []
+          for _ in range(10000):
+              w = list("abcdefghij"[: rng.randint(3, 10)])
+              rng.shuffle(w)
+              strs.append("".join(w))
+          return [{"strs": strs}]
