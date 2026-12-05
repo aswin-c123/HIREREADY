@@ -1,0 +1,137 @@
+slug: lru-cache
+title: Least recently used cache
+topic: linked-list
+difficulty: medium
+order: 5
+arena: false
+kind: design
+tags: [hash map, doubly linked list, design]
+class: LRUCache
+methods:
+  - { name: __init__, params: [{ name: capacity, type: int }] }
+  - { name: get, params: [{ name: key, type: int }], returns: int }
+  - { name: put, params: [{ name: key, type: int }, { name: value, type: int }], returns: None }
+description: |
+  Design a cache with a fixed capacity that evicts the least recently used key when it is full.
+
+  - `LRUCache(capacity)` creates an empty cache that holds at most `capacity` keys.
+  - `get(key)` returns the value of `key`, or `-1` if it is not cached. A hit makes the key the most
+    recently used.
+  - `put(key, value)` sets the value of `key` and makes it the most recently used. If this adds a new
+    key to a full cache, first evict the least recently used key.
+
+  Both operations must run in O(1) average time. Each test is a sequence of calls.
+constraints: |
+  - `1 <= capacity <= 3000`
+  - `0 <= key <= 10^4`, `0 <= value <= 10^5`
+  - At most `2 * 10^5` calls in total.
+hints:
+  - A hash map finds a key in O(1), but it does not remember the order of use. What structure lets you move any entry to the front in O(1)?
+  - Map each key to a node of a doubly linked list kept in order of use. Python's `collections.OrderedDict` with `move_to_end` and `popitem(last=False)` does the same job.
+starter: |
+  class LRUCache:
+      def __init__(self, capacity: int):
+          pass
+
+      def get(self, key: int) -> int:
+          pass
+
+      def put(self, key: int, value: int) -> None:
+          pass
+reference: |
+  from collections import OrderedDict
+
+  class LRUCache:
+      def __init__(self, capacity):
+          self.capacity = capacity
+          self.items = OrderedDict()
+
+      def get(self, key):
+          if key not in self.items:
+              return -1
+          self.items.move_to_end(key)
+          return self.items[key]
+
+      def put(self, key, value):
+          self.items[key] = value
+          self.items.move_to_end(key)
+          if len(self.items) > self.capacity:
+              self.items.popitem(last=False)
+alternatives:
+  - |
+    class Node:
+        def __init__(self, key=0, val=0):
+            self.key, self.val, self.prev, self.next = key, val, None, None
+
+    class LRUCache:
+        def __init__(self, capacity):
+            self.cap, self.map = capacity, {}
+            self.head, self.tail = Node(), Node()
+            self.head.next, self.tail.prev = self.tail, self.head
+
+        def _unlink(self, n):
+            n.prev.next, n.next.prev = n.next, n.prev
+
+        def _front(self, n):
+            n.next, n.prev = self.head.next, self.head
+            self.head.next.prev = n
+            self.head.next = n
+
+        def get(self, key):
+            n = self.map.get(key)
+            if not n:
+                return -1
+            self._unlink(n)
+            self._front(n)
+            return n.val
+
+        def put(self, key, value):
+            if key in self.map:
+                self._unlink(self.map[key])
+            n = self.map[key] = Node(key, value)
+            self._front(n)
+            if len(self.map) > self.cap:
+                lru = self.tail.prev
+                self._unlink(lru)
+                del self.map[lru.key]
+examples:
+  - input:
+      ops: [LRUCache, put, put, get, put, get, put, get, get, get]
+      args: [[2], [1, 1], [2, 2], [1], [3, 3], [2], [4, 4], [1], [3], [4]]
+    expected: [null, null, null, 1, null, -1, null, -1, 3, 4]
+    explanation: "Reading key 1 makes key 2 the least recently used, so putting 3 evicts 2. Putting 4 then evicts 1."
+  - input:
+      ops: [LRUCache, put, put, get]
+      args: [[1], [7, 70], [7, 71], [7]]
+    expected: [null, null, null, 71]
+tests:
+  - input: { ops: [LRUCache, get], args: [[1], [5]] }
+  - input: { ops: [LRUCache, put, put, get, get], args: [[1], [1, 1], [2, 2], [1], [2]] }
+  - input: { ops: [LRUCache, put, put, put, get, put, get, get], args: [[2], [1, 1], [2, 2], [1, 10], [2], [3, 3], [1], [2]] }
+generators:
+  - group: random
+    seeds: [1, 2, 3, 4]
+    code: |
+      def gen(rng):
+          out = []
+          for _ in range(3):
+              ops, args = ["LRUCache"], [[rng.randint(1, 4)]]
+              for _ in range(rng.randint(5, 60)):
+                  if rng.random() < 0.5:
+                      ops.append("put"); args.append([rng.randint(0, 8), rng.randint(0, 100)])
+                  else:
+                      ops.append("get"); args.append([rng.randint(0, 8)])
+              out.append({"ops": ops, "args": args})
+          return out
+  - group: stress
+    stress: true
+    seeds: [5]
+    code: |
+      def gen(rng):
+          ops, args = ["LRUCache"], [[3000]]
+          for _ in range(20000):
+              if rng.random() < 0.5:
+                  ops.append("put"); args.append([rng.randint(0, 10000), rng.randint(0, 100000)])
+              else:
+                  ops.append("get"); args.append([rng.randint(0, 10000)])
+          return [{"ops": ops, "args": args}]

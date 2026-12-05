@@ -115,7 +115,7 @@ type builtCase struct {
 var (
 	slugRe  = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 	identRe = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
-	typeRe  = regexp.MustCompile(`^(int|float|str|bool|ListNode|TreeNode|list\[(int|float|str|bool|list\[(int|float|str|bool)\])\])$`)
+	typeRe  = regexp.MustCompile(`^(int|float|str|bool|ListNode|TreeNode|list\[(int|float|str|bool|ListNode|TreeNode|list\[(int|float|str|bool)\])\])$`)
 )
 
 func main() {

@@ -1,0 +1,68 @@
+slug: remove-nth-from-end
+title: Remove the nth node from the end
+topic: linked-list
+difficulty: medium
+order: 3
+arena: true
+tags: [linked list, two pointers]
+function:
+  name: removeNthFromEnd
+  params: [{ name: head, type: ListNode }, { name: n, type: int }]
+  returns: ListNode
+description: |
+  Given the `head` of a linked list, remove the `n`-th node counted from the end of the list and
+  return the head of the result. Try to do it in one pass.
+constraints: |
+  - The list has `sz` nodes, `1 <= sz <= 5000`.
+  - `0 <= Node.val <= 100`
+  - `1 <= n <= sz`
+hints:
+  - If one pointer starts `n` nodes ahead of another and both move together, where is the slow one when the fast one reaches the end?
+  - Start both pointers at a dummy node before the head, so removing the head itself needs no special case.
+starter: |
+  # class ListNode:
+  #     def __init__(self, val=0, next=None):
+  #         self.val = val
+  #         self.next = next
+  class Solution:
+      def removeNthFromEnd(self, head: Optional[ListNode], n: int) -> Optional[ListNode]:
+          pass
+reference: |
+  class Solution:
+      def removeNthFromEnd(self, head, n):
+          dummy = ListNode(0, head)
+          fast = slow = dummy
+          for _ in range(n):
+              fast = fast.next
+          while fast.next:
+              fast, slow = fast.next, slow.next
+          slow.next = slow.next.next
+          return dummy.next
+examples:
+  - input: { head: [1, 2, 3, 4, 5], n: 2 }
+    expected: [1, 2, 3, 5]
+  - input: { head: [1], n: 1 }
+    expected: []
+  - input: { head: [1, 2], n: 1 }
+    expected: [1]
+tests:
+  - input: { head: [1, 2], n: 2 }
+  - input: { head: [7, 7, 7], n: 3 }
+  - input: { head: [1, 2, 3], n: 2 }
+generators:
+  - group: random
+    seeds: [1, 2, 3, 4]
+    code: |
+      def gen(rng):
+          out = []
+          for _ in range(3):
+              head = [rng.randint(0, 100) for _ in range(rng.randint(1, 40))]
+              out.append({"head": head, "n": rng.randint(1, len(head))})
+          return out
+  - group: stress
+    stress: true
+    seeds: [2]
+    code: |
+      def gen(rng):
+          head = [rng.randint(0, 100) for _ in range(5000)]
+          return [{"head": head, "n": 5000}, {"head": head, "n": 1}]

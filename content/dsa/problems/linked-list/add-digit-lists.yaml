@@ -1,0 +1,67 @@
+slug: add-digit-lists
+title: Add two numbers stored as lists
+topic: linked-list
+difficulty: medium
+order: 4
+arena: true
+tags: [linked list, math]
+function:
+  name: addTwoNumbers
+  params: [{ name: l1, type: ListNode }, { name: l2, type: ListNode }]
+  returns: ListNode
+description: |
+  Two non-negative integers are stored as linked lists of their digits in reverse order, one digit
+  per node, so `[2, 4, 3]` is 342. Return their sum as a list in the same form.
+
+  Neither number has leading zeros, except the number 0 itself.
+constraints: |
+  - Each list has between `1` and `100` nodes.
+  - `0 <= Node.val <= 9`
+hints:
+  - Add the lists digit by digit from the head, as you would on paper from the right.
+  - Keep a carry. Continue while either list has nodes left or the carry is not zero.
+starter: |
+  # class ListNode:
+  #     def __init__(self, val=0, next=None):
+  #         self.val = val
+  #         self.next = next
+  class Solution:
+      def addTwoNumbers(self, l1: Optional[ListNode], l2: Optional[ListNode]) -> Optional[ListNode]:
+          pass
+reference: |
+  class Solution:
+      def addTwoNumbers(self, l1, l2):
+          dummy = tail = ListNode()
+          carry = 0
+          while l1 or l2 or carry:
+              total = carry + (l1.val if l1 else 0) + (l2.val if l2 else 0)
+              carry, digit = divmod(total, 10)
+              tail.next = ListNode(digit)
+              tail = tail.next
+              l1 = l1.next if l1 else None
+              l2 = l2.next if l2 else None
+          return dummy.next
+examples:
+  - input: { l1: [2, 4, 3], l2: [5, 6, 4] }
+    expected: [7, 0, 8]
+    explanation: "342 + 465 = 807."
+  - input: { l1: [0], l2: [0] }
+    expected: [0]
+  - input: { l1: [9, 9, 9, 9, 9, 9, 9], l2: [9, 9, 9, 9] }
+    expected: [8, 9, 9, 9, 0, 0, 0, 1]
+tests:
+  - input: { l1: [5], l2: [5] }
+  - input: { l1: [1], l2: [9, 9, 9] }
+  - input: { l1: [0], l2: [7, 3] }
+generators:
+  - group: random
+    seeds: [1, 2, 3, 4]
+    code: |
+      def gen(rng):
+          def number():
+              n = rng.randint(1, 100)
+              digits = [rng.randint(0, 9) for _ in range(n)]
+              if n > 1 and digits[-1] == 0:
+                  digits[-1] = rng.randint(1, 9)  # no leading zero
+              return digits
+          return [{"l1": number(), "l2": number()} for _ in range(3)]
