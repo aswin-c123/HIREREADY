@@ -1,0 +1,73 @@
+slug: count-islands
+title: Count the islands
+topic: graphs
+difficulty: medium
+order: 1
+arena: true
+tags: [matrix, depth-first search, breadth-first search]
+function:
+  name: numIslands
+  params: [{ name: grid, type: "list[list[str]]" }]
+  returns: int
+description: |
+  `grid` is a map where `"1"` is land and `"0"` is water. An island is a group of land cells joined
+  horizontally or vertically. Return the number of islands.
+constraints: |
+  - `1 <= rows, cols <= 300`
+  - `grid[i][j]` is `"0"` or `"1"`
+hints:
+  - Scan the grid. Each time you find land you have not visited, you found a new island.
+  - Flood-fill from that cell (BFS or an iterative DFS) and mark the whole island as visited, so it is counted once. Recursion can overflow on a 300 x 300 island.
+starter: |
+  class Solution:
+      def numIslands(self, grid: List[List[str]]) -> int:
+          pass
+reference: |
+  class Solution:
+      def numIslands(self, grid):
+          rows, cols = len(grid), len(grid[0])
+          seen = [[False] * cols for _ in range(rows)]
+          count = 0
+          for r in range(rows):
+              for c in range(cols):
+                  if grid[r][c] == "1" and not seen[r][c]:
+                      count += 1
+                      seen[r][c] = True
+                      stack = [(r, c)]
+                      while stack:
+                          y, x = stack.pop()
+                          for ny, nx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+                              if 0 <= ny < rows and 0 <= nx < cols and grid[ny][nx] == "1" and not seen[ny][nx]:
+                                  seen[ny][nx] = True
+                                  stack.append((ny, nx))
+          return count
+examples:
+  - input:
+      grid: [["1", "1", "1", "1", "0"], ["1", "1", "0", "1", "0"], ["1", "1", "0", "0", "0"], ["0", "0", "0", "0", "0"]]
+    expected: 1
+  - input:
+      grid: [["1", "1", "0", "0", "0"], ["1", "1", "0", "0", "0"], ["0", "0", "1", "0", "0"], ["0", "0", "0", "1", "1"]]
+    expected: 3
+tests:
+  - input: { grid: [["0"]] }
+  - input: { grid: [["1"]] }
+  - input: { grid: [["1", "0", "1", "0", "1"]] }
+  - input: { grid: [["1", "0"], ["0", "1"]] }
+generators:
+  - group: random
+    seeds: [1, 2, 3, 4]
+    code: |
+      def gen(rng):
+          out = []
+          for _ in range(3):
+              r, c = rng.randint(1, 12), rng.randint(1, 12)
+              out.append({"grid": [["1" if rng.random() < 0.45 else "0" for _ in range(c)] for _ in range(r)]})
+          return out
+  - group: stress
+    stress: true
+    seeds: [5]
+    code: |
+      def gen(rng):
+          full = [["1"] * 300 for _ in range(300)]
+          dots = [["1" if (i + j) % 2 == 0 else "0" for j in range(300)] for i in range(300)]
+          return [{"grid": full}, {"grid": dots}]

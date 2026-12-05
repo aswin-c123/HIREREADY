@@ -1,0 +1,83 @@
+slug: course-order-possible
+title: Can every course be finished?
+topic: graphs
+difficulty: medium
+order: 3
+arena: true
+tags: [graph, topological sort, cycle detection]
+function:
+  name: canFinish
+  params: [{ name: numCourses, type: int }, { name: prerequisites, type: "list[list[int]]" }]
+  returns: bool
+description: |
+  There are `numCourses` courses numbered `0` to `numCourses - 1`. Each pair `[a, b]` in
+  `prerequisites` means you must take course `b` before course `a`.
+
+  Return `true` if you can finish every course, and `false` otherwise.
+constraints: |
+  - `1 <= numCourses <= 2000`
+  - `0 <= prerequisites.length <= 5000`
+  - Every pair is distinct, with `0 <= a, b < numCourses`.
+hints:
+  - The courses and prerequisites form a directed graph. When is it impossible to finish?
+  - A cycle makes it impossible. Detect one with Kahn's algorithm (repeatedly take a course with no remaining prerequisites) or a DFS with three colours.
+starter: |
+  class Solution:
+      def canFinish(self, numCourses: int, prerequisites: List[List[int]]) -> bool:
+          pass
+reference: |
+  from collections import deque
+
+  class Solution:
+      def canFinish(self, numCourses, prerequisites):
+          after = [[] for _ in range(numCourses)]
+          need = [0] * numCourses
+          for a, b in prerequisites:
+              after[b].append(a)
+              need[a] += 1
+          ready = deque(i for i in range(numCourses) if need[i] == 0)
+          done = 0
+          while ready:
+              c = ready.popleft()
+              done += 1
+              for nxt in after[c]:
+                  need[nxt] -= 1
+                  if need[nxt] == 0:
+                      ready.append(nxt)
+          return done == numCourses
+examples:
+  - input: { numCourses: 2, prerequisites: [[1, 0]] }
+    expected: true
+  - input: { numCourses: 2, prerequisites: [[1, 0], [0, 1]] }
+    expected: false
+    explanation: "Each course needs the other first."
+tests:
+  - input: { numCourses: 1, prerequisites: [] }
+  - input: { numCourses: 3, prerequisites: [[0, 1], [1, 2], [2, 0]] }
+  - input: { numCourses: 4, prerequisites: [[1, 0], [2, 0], [3, 1], [3, 2]] }
+  - input: { numCourses: 5, prerequisites: [[1, 4], [2, 4], [3, 1], [3, 2]] }
+generators:
+  - group: random
+    seeds: [1, 2, 3, 4]
+    code: |
+      def gen(rng):
+          out = []
+          for k in range(3):
+              n = rng.randint(1, 15)
+              order = list(range(n))
+              rng.shuffle(order)
+              pairs = set()
+              for _ in range(rng.randint(0, 25)):
+                  i, j = rng.randrange(n), rng.randrange(n)
+                  if i != j:
+                      a, b = (order[max(i, j)], order[min(i, j)]) if k != 1 else (order[i], order[j])
+                      pairs.add((a, b))
+              out.append({"numCourses": n, "prerequisites": [list(p) for p in pairs]})
+          return out
+  - group: stress
+    stress: true
+    seeds: [2]
+    code: |
+      def gen(rng):
+          chain = [[i + 1, i] for i in range(1999)]
+          return [{"numCourses": 2000, "prerequisites": chain}, {"numCourses": 2000, "prerequisites": chain + [[0, 1999]]}]

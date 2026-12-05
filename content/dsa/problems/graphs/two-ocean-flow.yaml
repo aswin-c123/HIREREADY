@@ -1,0 +1,71 @@
+slug: two-ocean-flow
+title: Cells that drain to both oceans
+topic: graphs
+difficulty: medium
+order: 4
+arena: true
+comparator: unordered
+tags: [matrix, depth-first search, breadth-first search]
+function:
+  name: pacificAtlantic
+  params: [{ name: heights, type: "list[list[int]]" }]
+  returns: "list[list[int]]"
+description: |
+  `heights` is an island map. The west ocean touches the left and top edges, and the east ocean
+  touches the right and bottom edges. Rain flows from a cell to a neighbour (up, down, left or right)
+  whose height is less than or equal to its own, and from edge cells into the ocean they touch.
+
+  Return the coordinates `[r, c]` of every cell from which rain can reach both oceans, in any order.
+constraints: |
+  - `1 <= rows, cols <= 200`
+  - `0 <= heights[r][c] <= 10^5`
+hints:
+  - Checking each cell separately repeats a lot of work. Think about the flow backwards, from each ocean uphill.
+  - Search from all west-edge cells, moving to neighbours that are at least as high, and mark what you reach. Do the same from the east edges. Answer the cells marked by both.
+starter: |
+  class Solution:
+      def pacificAtlantic(self, heights: List[List[int]]) -> List[List[int]]:
+          pass
+reference: |
+  class Solution:
+      def pacificAtlantic(self, heights):
+          rows, cols = len(heights), len(heights[0])
+          def reach(starts):
+              seen = set(starts)
+              stack = list(starts)
+              while stack:
+                  y, x = stack.pop()
+                  for ny, nx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+                      if 0 <= ny < rows and 0 <= nx < cols and (ny, nx) not in seen and heights[ny][nx] >= heights[y][x]:
+                          seen.add((ny, nx))
+                          stack.append((ny, nx))
+              return seen
+          west = reach([(0, c) for c in range(cols)] + [(r, 0) for r in range(rows)])
+          east = reach([(rows - 1, c) for c in range(cols)] + [(r, cols - 1) for r in range(rows)])
+          return [[r, c] for r, c in sorted(west & east)]
+examples:
+  - input:
+      heights: [[1, 2, 2, 3, 5], [3, 2, 3, 4, 4], [2, 4, 5, 3, 1], [6, 7, 1, 4, 5], [5, 1, 1, 2, 4]]
+    expected: [[0, 4], [1, 3], [1, 4], [2, 2], [3, 0], [3, 1], [4, 0]]
+  - input: { heights: [[1]] }
+    expected: [[0, 0]]
+tests:
+  - input: { heights: [[1, 2], [4, 3]] }
+  - input: { heights: [[3, 3, 3], [3, 1, 3], [3, 3, 3]] }
+  - input: { heights: [[1, 2, 3]] }
+generators:
+  - group: random
+    seeds: [1, 2, 3, 4]
+    code: |
+      def gen(rng):
+          out = []
+          for _ in range(3):
+              r, c = rng.randint(1, 10), rng.randint(1, 10)
+              out.append({"heights": [[rng.randint(0, 6) for _ in range(c)] for _ in range(r)]})
+          return out
+  - group: stress
+    stress: true
+    seeds: [3]
+    code: |
+      def gen(rng):
+          return [{"heights": [[rng.randint(0, 10**5) for _ in range(200)] for _ in range(200)]}]

@@ -1,0 +1,67 @@
+slug: rotting-fruit
+title: Minutes until all fruit rots
+topic: graphs
+difficulty: medium
+order: 2
+arena: true
+tags: [matrix, breadth-first search]
+function:
+  name: orangesRotting
+  params: [{ name: grid, type: "list[list[int]]" }]
+  returns: int
+description: |
+  In `grid`, `0` is an empty cell, `1` is fresh fruit and `2` is rotten fruit. Every minute, each
+  fresh fruit next to a rotten one (up, down, left or right) becomes rotten.
+
+  Return the number of minutes until no fresh fruit is left, or `-1` if some fruit never rots.
+constraints: |
+  - `1 <= rows, cols <= 10`
+  - `grid[i][j]` is `0`, `1` or `2`
+hints:
+  - All rotten fruit spreads at the same time, so start a breadth-first search from all of them at once.
+  - Process the queue one minute (one level) at a time and count the levels. Afterwards, if any fresh fruit remains, return -1.
+starter: |
+  class Solution:
+      def orangesRotting(self, grid: List[List[int]]) -> int:
+          pass
+reference: |
+  class Solution:
+      def orangesRotting(self, grid):
+          rows, cols = len(grid), len(grid[0])
+          level = [(r, c) for r in range(rows) for c in range(cols) if grid[r][c] == 2]
+          fresh = sum(row.count(1) for row in grid)
+          minutes = 0
+          while level and fresh:
+              nxt = []
+              for y, x in level:
+                  for ny, nx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+                      if 0 <= ny < rows and 0 <= nx < cols and grid[ny][nx] == 1:
+                          grid[ny][nx] = 2
+                          fresh -= 1
+                          nxt.append((ny, nx))
+              level = nxt
+              minutes += 1
+          return -1 if fresh else minutes
+examples:
+  - input: { grid: [[2, 1, 1], [1, 1, 0], [0, 1, 1]] }
+    expected: 4
+  - input: { grid: [[2, 1, 1], [0, 1, 1], [1, 0, 1]] }
+    expected: -1
+    explanation: "The fruit in the bottom left corner has no neighbour that can rot it."
+  - input: { grid: [[0, 2]] }
+    expected: 0
+tests:
+  - input: { grid: [[0]] }
+  - input: { grid: [[1]] }
+  - input: { grid: [[2, 2], [1, 1]] }
+  - input: { grid: [[2, 1, 1, 1, 1, 1, 1, 1, 1, 1]] }
+generators:
+  - group: random
+    seeds: [1, 2, 3, 4, 5]
+    code: |
+      def gen(rng):
+          out = []
+          for _ in range(3):
+              r, c = rng.randint(1, 10), rng.randint(1, 10)
+              out.append({"grid": [[rng.choice([0, 1, 1, 1, 2]) for _ in range(c)] for _ in range(r)]})
+          return out
