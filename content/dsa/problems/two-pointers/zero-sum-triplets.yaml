@@ -1,0 +1,75 @@
+slug: zero-sum-triplets
+title: Triplets that sum to zero
+topic: two-pointers
+difficulty: medium
+order: 3
+arena: true
+comparator: unordered_deep
+tags: [array, two pointers, sorting]
+function:
+  name: threeSum
+  params: [{ name: nums, type: "list[int]" }]
+  returns: "list[list[int]]"
+description: |
+  Given an array of integers `nums`, return every distinct triplet `[a, b, c]` of values taken from
+  three different positions with `a + b + c == 0`.
+
+  The answer must not contain the same triplet twice. Triplets and the values inside them can be in
+  any order.
+constraints: |
+  - `3 <= nums.length <= 3000`
+  - `-10^5 <= nums[i] <= 10^5`
+hints:
+  - Sort the array. Fix the first value, and the rest becomes the sorted pair-sum problem with target `-nums[i]`.
+  - Skip a fixed value equal to the previous one, and after finding a pair move both pointers past repeated values, so no triplet is reported twice.
+starter: |
+  class Solution:
+      def threeSum(self, nums: List[int]) -> List[List[int]]:
+          pass
+reference: |
+  class Solution:
+      def threeSum(self, nums):
+          nums = sorted(nums)
+          out = []
+          for i in range(len(nums) - 2):
+              if i and nums[i] == nums[i - 1]:
+                  continue
+              lo, hi = i + 1, len(nums) - 1
+              while lo < hi:
+                  s = nums[i] + nums[lo] + nums[hi]
+                  if s < 0:
+                      lo += 1
+                  elif s > 0:
+                      hi -= 1
+                  else:
+                      out.append([nums[i], nums[lo], nums[hi]])
+                      lo += 1
+                      while lo < hi and nums[lo] == nums[lo - 1]:
+                          lo += 1
+                      hi -= 1
+          return out
+examples:
+  - input: { nums: [-1, 0, 1, 2, -1, -4] }
+    expected: [[-1, -1, 2], [-1, 0, 1]]
+  - input: { nums: [0, 1, 1] }
+    expected: []
+  - input: { nums: [0, 0, 0] }
+    expected: [[0, 0, 0]]
+    explanation: "Three zeros at different positions form one triplet, reported once."
+tests:
+  - input: { nums: [0, 0, 0, 0] }
+  - input: { nums: [-2, 0, 1, 1, 2] }
+  - input: { nums: [1, 2, -3] }
+  - input: { nums: [3, -2, 1, 0] }
+generators:
+  - group: random
+    seeds: [1, 2, 3, 4]
+    code: |
+      def gen(rng):
+          return [{"nums": [rng.randint(-8, 8) for _ in range(rng.randint(3, 30))]} for _ in range(3)]
+  - group: stress
+    stress: true
+    seeds: [2]
+    code: |
+      def gen(rng):
+          return [{"nums": [rng.randint(-10**5, 10**5) for _ in range(1500)]}, {"nums": [rng.randint(-30, 30) for _ in range(1500)]}]

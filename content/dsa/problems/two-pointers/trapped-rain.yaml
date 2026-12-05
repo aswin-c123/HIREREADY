@@ -1,0 +1,64 @@
+slug: trapped-rain
+title: Rain trapped between bars
+topic: two-pointers
+difficulty: hard
+order: 5
+arena: false
+tags: [array, two pointers, prefix max]
+function:
+  name: trap
+  params: [{ name: height, type: "list[int]" }]
+  returns: int
+description: |
+  `height` describes an elevation map of bars, each one unit wide. After it rains, water settles in
+  the dips between bars.
+
+  Return how many units of water are trapped.
+constraints: |
+  - `1 <= height.length <= 2 * 10^4`
+  - `0 <= height[i] <= 10^5`
+hints:
+  - Water above bar `i` is `min(tallest bar to its left, tallest bar to its right) - height[i]`, when that is positive.
+  - Precomputing both maxima takes O(n) space. With two pointers, the side whose running maximum is lower already knows its water level, so process that side and move it inwards.
+starter: |
+  class Solution:
+      def trap(self, height: List[int]) -> int:
+          pass
+reference: |
+  class Solution:
+      def trap(self, height):
+          i, j = 0, len(height) - 1
+          left = right = water = 0
+          while i < j:
+              if height[i] < height[j]:
+                  left = max(left, height[i])
+                  water += left - height[i]
+                  i += 1
+              else:
+                  right = max(right, height[j])
+                  water += right - height[j]
+                  j -= 1
+          return water
+examples:
+  - input: { height: [0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1] }
+    expected: 6
+  - input: { height: [4, 2, 0, 3, 2, 5] }
+    expected: 9
+tests:
+  - input: { height: [5] }
+  - input: { height: [1, 2, 3, 4] }
+  - input: { height: [4, 3, 2, 1] }
+  - input: { height: [3, 0, 3] }
+  - input: { height: [5, 0, 0, 0, 1] }
+generators:
+  - group: random
+    seeds: [1, 2, 3]
+    code: |
+      def gen(rng):
+          return [{"height": [rng.randint(0, 10) for _ in range(rng.randint(1, 50))]} for _ in range(4)]
+  - group: stress
+    stress: true
+    seeds: [4]
+    code: |
+      def gen(rng):
+          return [{"height": [rng.randint(0, 100000) for _ in range(20000)]}]

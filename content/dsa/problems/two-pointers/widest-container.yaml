@@ -1,0 +1,61 @@
+slug: widest-container
+title: Container that holds the most water
+topic: two-pointers
+difficulty: medium
+order: 4
+arena: true
+tags: [array, two pointers, greedy]
+function:
+  name: maxArea
+  params: [{ name: height, type: "list[int]" }]
+  returns: int
+description: |
+  `height[i]` is the height of a vertical wall standing at position `i`. Two walls and the ground
+  form a container whose water level is the shorter wall, so it holds
+  `min(height[i], height[j]) * (j - i)` units.
+
+  Return the most water any two walls can hold.
+constraints: |
+  - `2 <= height.length <= 10^5`
+  - `0 <= height[i] <= 10^4`
+hints:
+  - Start with the widest container, the two outer walls. Moving which wall inwards could possibly find a better one?
+  - The shorter wall limits the water. Moving the taller wall in can only lose width without raising the level, so always move the shorter one.
+starter: |
+  class Solution:
+      def maxArea(self, height: List[int]) -> int:
+          pass
+reference: |
+  class Solution:
+      def maxArea(self, height):
+          i, j, best = 0, len(height) - 1, 0
+          while i < j:
+              best = max(best, min(height[i], height[j]) * (j - i))
+              if height[i] < height[j]:
+                  i += 1
+              else:
+                  j -= 1
+          return best
+examples:
+  - input: { height: [1, 8, 6, 2, 5, 4, 8, 3, 7] }
+    expected: 49
+    explanation: "The walls at positions 1 and 8 hold min(8, 7) * 7 = 49."
+  - input: { height: [1, 1] }
+    expected: 1
+tests:
+  - input: { height: [0, 0] }
+  - input: { height: [4, 3, 2, 1, 4] }
+  - input: { height: [1, 2, 1] }
+  - input: { height: [10000, 1, 10000] }
+generators:
+  - group: random
+    seeds: [1, 2, 3]
+    code: |
+      def gen(rng):
+          return [{"height": [rng.randint(0, 50) for _ in range(rng.randint(2, 60))]} for _ in range(4)]
+  - group: stress
+    stress: true
+    seeds: [8]
+    code: |
+      def gen(rng):
+          return [{"height": [rng.randint(0, 10000) for _ in range(100000)]}]
