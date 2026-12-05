@@ -1,0 +1,90 @@
+// Command api is HireReady's REST API.
+package main
+
+import (
+	"context"
+	"log"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/gin-gonic/gin"
+
+	"hireready/api/internal/auth"
+	"hireready/api/internal/config"
+	"hireready/api/internal/dashboard"
+	"hireready/api/internal/db"
+	"hireready/api/internal/db/gen"
+	"hireready/api/internal/dsa"
+	"hireready/api/internal/runnerclient"
+)
+
+func main() {
+	cfg, err := config.Load()
+	if err != nil {
+		log.Fatal(err)
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	pool, err := db.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer pool.Close()
+	if err := db.Migrate(ctx, pool); err != nil {
+		log.Fatal(err)
+	}
+
+	q := gen.New(pool)
+	runner := runnerclient.New(cfg.RunnerURL)
+	authH := auth.NewHandlers(q)
+	dsaH := &dsa.Handlers{Pool: pool, Q: q, Runner: runner}
+	dashH := &dashboard.Handlers{Q: q}
+
+	if os.Getenv("GIN_MODE") == "" {
+		gin.SetMode(gin.ReleaseMode)
+	}
+	r := gin.New()
+	r.Use(gin.Logger(), gin.Recovery())
+	_ = r.SetTrustedProxies([]string{"127.0.0.1", "::1"})
+	r.MaxMultipartMemory = 4 << 20
+
+	v1 := r.Group("/api/v1")
+	v1.GET("/health", func(c *gin.Context) {
+		dbOK := pool.Ping(c) == nil
+		c.JSON(200, gin.H{"status": "ok", "db": dbOK})
+	})
+
+	internal := v1.Group("/auth", auth.Internal(cfg.InternalAuth))
+	internal.POST("/register", authH.Register)
+	internal.POST("/login", authH.Login)
+
+	api := v1.Group("", auth.Required(cfg.JWTSecret))
+	api.GET("/me", authH.Me)
+	api.PATCH("/me", authH.UpdateMe)
+	api.GET("/dashboard", dashH.Get)
+	api.GET("/dsa/roadmap", dsaH.Roadmap)
+	api.GET("/dsa/topics/:slug/problems", dsaH.TopicProblems)
+	api.GET("/problems/:slug", dsaH.Problem)
+	api.POST("/problems/:slug/hint", dsaH.RevealHint)
+	api.PUT("/problems/:slug/draft", dsaH.SaveDraft)
+	api.POST("/problems/:slug/run", dsaH.Run)
+	api.POST("/problems/:slug/submit", dsaH.Submit)
+	api.GET("/problems/:slug/submissions", dsaH.Submissions)
+	api.GET("/submissions/:id", dsaH.SubmissionCode)
+
+	srv := &http.Server{Addr: cfg.Addr, Handler: r, ReadHeaderTimeout: 5 * time.Second}
+	go func() {
+		log.Printf("api listening on %s", cfg.Addr)
+		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Fatal(err)
+		}
+	}()
+	<-ctx.Done()
+	shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	_ = srv.Shutdown(shutdown)
+}
