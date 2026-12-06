@@ -9,7 +9,114 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
+
+type AptExamAnswer struct {
+	AttemptID   uuid.UUID   `json:"attempt_id"`
+	QuestionID  uuid.UUID   `json:"question_id"`
+	ChosenIndex pgtype.Int4 `json:"chosen_index"`
+	Flagged     bool        `json:"flagged"`
+	TimeMs      int32       `json:"time_ms"`
+	IsCorrect   pgtype.Bool `json:"is_correct"`
+	UpdatedAt   time.Time   `json:"updated_at"`
+}
+
+type AptExamAttempt struct {
+	ID              uuid.UUID       `json:"id"`
+	UserID          uuid.UUID       `json:"user_id"`
+	TemplateID      uuid.NullUUID   `json:"template_id"`
+	Title           string          `json:"title"`
+	Status          string          `json:"status"`
+	QuestionIds     []uuid.UUID     `json:"question_ids"`
+	OptionOrders    json.RawMessage `json:"option_orders"`
+	DurationSeconds int32           `json:"duration_seconds"`
+	MarksCorrect    pgtype.Numeric  `json:"marks_correct"`
+	MarksWrong      pgtype.Numeric  `json:"marks_wrong"`
+	StartedAt       time.Time       `json:"started_at"`
+	DeadlineAt      time.Time       `json:"deadline_at"`
+	FinishedAt      *time.Time      `json:"finished_at"`
+	Score           pgtype.Numeric  `json:"score"`
+	CorrectCount    pgtype.Int4     `json:"correct_count"`
+	WrongCount      pgtype.Int4     `json:"wrong_count"`
+	SkippedCount    pgtype.Int4     `json:"skipped_count"`
+}
+
+type AptExamTemplate struct {
+	ID              uuid.UUID      `json:"id"`
+	Slug            string         `json:"slug"`
+	Name            string         `json:"name"`
+	Description     string         `json:"description"`
+	TopicSlugs      []string       `json:"topic_slugs"`
+	QuestionCount   int32          `json:"question_count"`
+	DurationSeconds int32          `json:"duration_seconds"`
+	MarksCorrect    pgtype.Numeric `json:"marks_correct"`
+	MarksWrong      pgtype.Numeric `json:"marks_wrong"`
+	OrderIndex      int32          `json:"order_index"`
+	IsActive        bool           `json:"is_active"`
+}
+
+type AptPracticeAnswer struct {
+	ID          uuid.UUID `json:"id"`
+	UserID      uuid.UUID `json:"user_id"`
+	QuestionID  uuid.UUID `json:"question_id"`
+	ChosenIndex int32     `json:"chosen_index"`
+	IsCorrect   bool      `json:"is_correct"`
+	TimeMs      int32     `json:"time_ms"`
+	CreatedAt   time.Time `json:"created_at"`
+}
+
+type AptQuestion struct {
+	ID           uuid.UUID       `json:"id"`
+	Key          string          `json:"key"`
+	TopicID      uuid.UUID       `json:"topic_id"`
+	Difficulty   string          `json:"difficulty"`
+	Stem         string          `json:"stem"`
+	Options      json.RawMessage `json:"options"`
+	CorrectIndex int32           `json:"correct_index"`
+	Explanation  string          `json:"explanation"`
+	Status       string          `json:"status"`
+	ReportCount  int32           `json:"report_count"`
+	Attempts     int32           `json:"attempts"`
+	CorrectCount int32           `json:"correct_count"`
+	Source       string          `json:"source"`
+	SourceID     string          `json:"source_id"`
+	License      string          `json:"license"`
+	UpdatedAt    time.Time       `json:"updated_at"`
+}
+
+type AptQuestionReport struct {
+	ID         uuid.UUID `json:"id"`
+	QuestionID uuid.UUID `json:"question_id"`
+	UserID     uuid.UUID `json:"user_id"`
+	Reason     string    `json:"reason"`
+	Note       string    `json:"note"`
+	CreatedAt  time.Time `json:"created_at"`
+}
+
+type AptSubject struct {
+	ID         uuid.UUID `json:"id"`
+	Slug       string    `json:"slug"`
+	Name       string    `json:"name"`
+	OrderIndex int32     `json:"order_index"`
+	IsLive     bool      `json:"is_live"`
+}
+
+type AptTopic struct {
+	ID         uuid.UUID `json:"id"`
+	SubjectID  uuid.UUID `json:"subject_id"`
+	Slug       string    `json:"slug"`
+	Name       string    `json:"name"`
+	OrderIndex int32     `json:"order_index"`
+}
+
+type AptUserTopicStat struct {
+	UserID    uuid.UUID `json:"user_id"`
+	TopicID   uuid.UUID `json:"topic_id"`
+	Answered  int32     `json:"answered"`
+	Correct   int32     `json:"correct"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
 
 type DailyActivity struct {
 	UserID              uuid.UUID `json:"user_id"`
