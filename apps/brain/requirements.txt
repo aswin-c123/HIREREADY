@@ -1,0 +1,12 @@
+# Licences checked from each package's own metadata on 2026-12-06:
+# langgraph MIT, fastapi MIT, pydantic MIT, uvicorn BSD-3, httpx BSD-3, pypdf BSD-3, python-docx MIT, python-multipart Apache-2.0
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pydantic>=2.7
+langgraph>=1.0
+httpx>=0.27
+pypdf>=5.0
+python-docx>=1.1
+python-multipart>=0.0.9
+pytest>=8
+pytest-asyncio>=0.24

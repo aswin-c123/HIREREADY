@@ -150,6 +150,72 @@ type DsaTopicEdge struct {
 	ToTopicID   uuid.UUID `json:"to_topic_id"`
 }
 
+type Interview struct {
+	ID             uuid.UUID       `json:"id"`
+	UserID         uuid.UUID       `json:"user_id"`
+	Kind           string          `json:"kind"`
+	Mode           string          `json:"mode"`
+	Status         string          `json:"status"`
+	QuestionCount  int32           `json:"question_count"`
+	JdText         string          `json:"jd_text"`
+	ResumeText     string          `json:"resume_text"`
+	RoleTitle      string          `json:"role_title"`
+	Analysis       json.RawMessage `json:"analysis"`
+	Topics         json.RawMessage `json:"topics"`
+	Warnings       json.RawMessage `json:"warnings"`
+	Error          string          `json:"error"`
+	CurIdx         int32           `json:"cur_idx"`
+	PlannedSeconds int32           `json:"planned_seconds"`
+	StartedAt      *time.Time      `json:"started_at"`
+	EndedAt        *time.Time      `json:"ended_at"`
+	LastActivityAt time.Time       `json:"last_activity_at"`
+	Report         []byte          `json:"report"`
+	CreatedAt      time.Time       `json:"created_at"`
+}
+
+type InterviewEval struct {
+	InterviewID uuid.UUID       `json:"interview_id"`
+	TopicIdx    int32           `json:"topic_idx"`
+	Status      string          `json:"status"`
+	Data        json.RawMessage `json:"data"`
+	UpdatedAt   time.Time       `json:"updated_at"`
+}
+
+type InterviewEvent struct {
+	ID          int64           `json:"id"`
+	InterviewID uuid.UUID       `json:"interview_id"`
+	At          time.Time       `json:"at"`
+	Type        string          `json:"type"`
+	Data        json.RawMessage `json:"data"`
+}
+
+type InterviewJob struct {
+	ID          int64       `json:"id"`
+	InterviewID uuid.UUID   `json:"interview_id"`
+	Kind        string      `json:"kind"`
+	TopicIdx    pgtype.Int4 `json:"topic_idx"`
+	Status      string      `json:"status"`
+	Attempts    int32       `json:"attempts"`
+	RunAfter    time.Time   `json:"run_after"`
+	LockedAt    *time.Time  `json:"locked_at"`
+	LastError   string      `json:"last_error"`
+	CreatedAt   time.Time   `json:"created_at"`
+}
+
+type InterviewTurn struct {
+	ID          uuid.UUID       `json:"id"`
+	InterviewID uuid.UUID       `json:"interview_id"`
+	Seq         int32           `json:"seq"`
+	TopicIdx    int32           `json:"topic_idx"`
+	Kind        string          `json:"kind"`
+	Question    string          `json:"question"`
+	Answer      *string         `json:"answer"`
+	AnswerMs    int32           `json:"answer_ms"`
+	AskedAt     time.Time       `json:"asked_at"`
+	AnsweredAt  *time.Time      `json:"answered_at"`
+	Flags       json.RawMessage `json:"flags"`
+}
+
 type Problem struct {
 	ID                uuid.UUID       `json:"id"`
 	Slug              string          `json:"slug"`

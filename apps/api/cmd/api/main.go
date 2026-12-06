@@ -21,6 +21,7 @@ import (
 	"hireready/api/internal/dsa"
 	"hireready/api/internal/exam"
 	"hireready/api/internal/httpx"
+	"hireready/api/internal/interview"
 	"hireready/api/internal/runnerclient"
 )
 
@@ -56,6 +57,12 @@ func main() {
 		{"/core-cs", &aptitude.Handlers{Pool: pool, Q: q, Module: "corecs"}, &exam.Handlers{Pool: pool, Q: q, Module: "corecs"}},
 	}
 	go modules[0].exam.RunSweeper(ctx) // expiry is module independent
+
+	// Mock interview: the API is the conductor, the brain (apps/brain) does the AI work. Background jobs run one at a time.
+	ivH := &interview.Handlers{Pool: pool, Q: q, Brain: interview.NewBrain(cfg.BrainURL, string(cfg.JWTSecret)), MaxActive: cfg.MaxInterviews,
+		VoiceAvailable: interview.VoiceChecker(cfg.VoiceURL)}
+	go (&interview.Worker{H: ivH}).Run(ctx)
+	go ivH.RunSweeper(ctx)
 
 	if os.Getenv("GIN_MODE") == "" {
 		gin.SetMode(gin.ReleaseMode)
@@ -108,6 +115,22 @@ func main() {
 		api.POST(p+"/exams/:id/submit", m.exam.Submit)
 		api.GET(p+"/exams/:id/result", m.exam.Result)
 	}
+
+	// Mock interview. A turn streams for up to ~40 s, so its write timeout is not the server default.
+	ivStart := httpx.PerUser(httpx.NewLimiter(6, time.Hour), "Too many interviews started. Please wait a while.")
+	ivTurn := httpx.PerUser(httpx.NewLimiter(60, time.Minute), "You are answering very fast. Slow down a little.")
+	ivResume := httpx.PerUser(httpx.NewLimiter(10, 10*time.Minute), "Too many resume uploads. Wait a few minutes.")
+	api.GET("/interviews", ivH.List)
+	api.GET("/interviews/status", ivH.Status)
+	api.POST("/interviews/resume", ivResume, ivH.Resume)
+	api.POST("/interviews", ivStart, ivH.Create)
+	api.GET("/interviews/:id", ivH.Get)
+	api.PATCH("/interviews/:id/plan", ivH.SetPlan)
+	api.POST("/interviews/:id/start", ivH.Start)
+	api.POST("/interviews/:id/turn", ivTurn, ivH.Turn)
+	api.POST("/interviews/:id/end", ivH.End)
+	api.GET("/interviews/:id/report", ivH.Report)
+	api.DELETE("/interviews/:id", ivH.Delete)
 
 	srv := &http.Server{Addr: cfg.Addr, Handler: r, ReadHeaderTimeout: 5 * time.Second}
 	go func() {

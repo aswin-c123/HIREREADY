@@ -23,3 +23,11 @@ test-results/
 
 # server backups (deploy)
 backups/
+
+# mock interview services
+apps/brain/.venv/
+apps/voice/.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+apps/voice/cache/
