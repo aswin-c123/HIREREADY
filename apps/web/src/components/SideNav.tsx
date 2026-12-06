@@ -21,7 +21,7 @@ const items = [
   { key: "dsa", label: "DSA roadmap", href: "/dsa" },
   { key: "arena", label: "1v1 arena" },
   { key: "resume", label: "Resume review" },
-  { key: "interview", label: "Mock interview" },
+  { key: "interview", label: "Mock interview", href: "/interview" },
 ];
 
 export function SideNav() {

@@ -31,3 +31,4 @@ __pycache__/
 .pytest_cache/
 *.pyc
 apps/voice/cache/
+apps/voice/models/

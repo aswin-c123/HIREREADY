@@ -30,7 +30,7 @@ async function fetchToken(): Promise<string> {
   return j.token;
 }
 
-async function token(force = false): Promise<string> {
+export async function token(force = false): Promise<string> {
   if (!force && cached && cached.exp - Date.now() > 30_000) return cached.token;
   pending ??= fetchToken().finally(() => {
     pending = null;
@@ -64,4 +64,25 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   if (res.status === 204) return undefined as T; // saves answer with no body
   return (await res.json()) as T;
+}
+
+/** A raw authorised fetch for streaming and file uploads. The caller reads the response itself. */
+export async function authFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  const send = async (t: string) =>
+    fetch(`/api/v1${path}`, { ...init, headers: { ...init.headers, Authorization: `Bearer ${t}` }, cache: "no-store" });
+  let res = await send(await token());
+  if (res.status === 401) res = await send(await token(true));
+  return res;
+}
+
+export async function errorOf(res: Response): Promise<ApiError> {
+  let code = "error";
+  let message = "Something went wrong. Try again.";
+  try {
+    const j = (await res.json()) as { error?: { code: string; message: string } };
+    if (j.error) ({ code, message } = j.error);
+  } catch {
+    /* not JSON */
+  }
+  return new ApiError(res.status, code, message);
 }
