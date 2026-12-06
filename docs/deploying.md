@@ -36,7 +36,7 @@ deploy/deploy.sh ubuntu@<public-ip>
 ```
 
 The first run installs Docker, opens ports 80/443 in the server's own firewall, generates the
-secrets in `~/hireready/.env` on the server, builds everything, and imports the DSA content. Expect
+secrets in `~/hireready/.env` on the server, builds everything, and imports the DSA and Aptitude content. Expect
 15 to 25 minutes. Later deploys take a few minutes.
 
 It deploys the last commit, not uncommitted changes.
@@ -48,6 +48,7 @@ deploy/deploy.sh ubuntu@<public-ip>          # code changes
 deploy/deploy.sh ubuntu@<public-ip> --seed   # also re-import content after editing content/dsa
 ```
 
+Aptitude content is re-imported on every deploy (`seed-aptitude`), so editing `content/aptitude` needs no flag.
 Re-importing content keeps every user's submissions and progress.
 
 ## On the server

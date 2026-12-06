@@ -9,11 +9,17 @@ Needs Docker Desktop, Go 1.25+ and Node 24. All services read the one `.env` at 
 4. API: `cd apps/api && go build -o bin/api.exe ./cmd/api && ./bin/api.exe` (runs migrations, listens on :8080)
 5. Content: `cd apps/api && go run ./cmd/seed` (add `-dry` to validate only, `-only <slug>` for one problem).
    Every expected output is computed by running the reference solution in the sandbox.
+   Aptitude content: `cd apps/api && go run ./cmd/seed-aptitude` (add `-dry` to validate only). It imports
+   `content/aptitude` (taxonomy, exam templates, questions) in one transaction and refuses the whole import if any
+   line is invalid. Re-seeding updates questions in place by their `key` and retires ones no longer in the files.
+   To rebuild the question files from the source datasets, see `content/aptitude/README.md`.
 6. Web: `cd apps/web && npm install && npm run dev` (or `npm run build && npm start`), then open http://localhost:3000
 
 Tests:
 
 - Go: `cd apps/api && go test ./...`
+- Aptitude integration tests need a scratch database: `APT_TEST_DATABASE_URL=postgres://.../hireready_scratch go test ./internal/exam`.
+  They refuse to run unless the URL contains "scratch" or "test", and are skipped when the variable is unset.
 - End to end (stack running on :3000): `cd apps/web && npx playwright test`
 
 Adding a problem: copy a file under `content/dsa/problems/`, edit it and run the seed. The seed refuses
