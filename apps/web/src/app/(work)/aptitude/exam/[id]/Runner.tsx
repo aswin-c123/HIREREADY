@@ -159,11 +159,18 @@ export function Runner({ id }: { id: string }) {
               );
             })}
           </div>
-          <div className="ink2" style={{ fontSize: 13, marginTop: 16, display: "flex", flexDirection: "column", gap: 6 }}>
-            <span><span className="bub on" /> Answered</span>
-            <span><span className="bub" /> Not answered</span>
-            <span><span className="bub now" /> Current</span>
-            <span><span className="bub" style={{ boxShadow: "0 0 0 2px var(--color-paper-2), 0 0 0 3.5px var(--color-accent)" }} /> Flagged for review</span>
+          <div className="ink2" style={{ fontSize: 13, marginTop: 16, display: "flex", flexDirection: "column", gap: 8 }}>
+            {[
+              ["Answered", "bub on", undefined],
+              ["Not answered", "bub", undefined],
+              ["Current", "bub now", undefined],
+              ["Flagged for review", "bub", { boxShadow: "0 0 0 2px var(--color-paper-2), 0 0 0 3.5px var(--color-accent)" }],
+            ].map(([label, cls, style]) => (
+              <span key={label as string} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <span className={cls as string} style={style as React.CSSProperties | undefined} />
+                {label as string}
+              </span>
+            ))}
           </div>
         </aside>
       </div>

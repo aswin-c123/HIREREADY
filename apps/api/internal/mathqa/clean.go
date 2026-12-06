@@ -66,3 +66,42 @@ func CleanText2(s string) (string, bool) {
 	}
 	return strings.Join(parts, "\n"), ok
 }
+
+var glued = regexp.MustCompile(`(\d)([A-Za-z]{2,})`)
+
+// Spacing puts a space between a number and the unit word glued to it ("10days" -> "10 days"),
+// leaving ordinals (2nd, 5th) alone.
+func Spacing(s string) string {
+	return glued.ReplaceAllStringFunc(s, func(m string) string {
+		sub := glued.FindStringSubmatch(m)
+		switch strings.ToLower(sub[2]) {
+		case "st", "nd", "rd", "th":
+			return m
+		}
+		return sub[1] + " " + sub[2]
+	})
+}
+
+var optionRef = regexp.MustCompile(`(?i)\b(answer|option|ans)\b(\s*(?:is|:|-|=)?\s*)(\()?([A-E])(\)|=|\.\s*[\d$-]|\b)`)
+
+// RewriteOptionRefs replaces "option B" and "the answer is B" in a written solution with the
+// option's own text. Options are shuffled for students, so a letter from the dataset's order
+// would point at the wrong choice. ok is false if a letter reference could not be resolved.
+func RewriteOptionRefs(expl string, texts map[string]string) (string, bool) {
+	ok := true
+	out := optionRef.ReplaceAllStringFunc(expl, func(m string) string {
+		sub := optionRef.FindStringSubmatch(m)
+		t, found := texts[strings.ToUpper(sub[4])]
+		// "answer is c) 48" or "answer is E=1600" restate the value after the letter; rewriting
+		// would duplicate it, so the question is rejected instead.
+		if !found || (sub[3] == "" && sub[5] != "") {
+			ok = false
+			return m
+		}
+		if strings.EqualFold(sub[1], "option") {
+			return t
+		}
+		return "answer is " + t
+	})
+	return out, ok
+}

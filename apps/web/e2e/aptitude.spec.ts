@@ -60,6 +60,8 @@ test("take a mock exam: answer, flag, submit and review", async ({ page }) => {
   await expect(page.getByText("Question 1 of 5")).toBeVisible();
   await expect(options.nth(1)).toHaveAttribute("aria-pressed", "true"); // the saved answer is still marked
 
+  await expect(page.getByText("could not be saved")).toHaveCount(0); // every save succeeded
+
   // reload mid-exam: the answers and the clock come back from the server
   await page.reload();
   await expect(page.getByText("2 of 5 answered")).toBeVisible();

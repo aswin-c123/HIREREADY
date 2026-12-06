@@ -91,7 +91,7 @@ export function Result({ id }: { id: string }) {
         <Link href="/aptitude/exams" className="ink2" style={{ fontSize: 14 }}>Mock exams</Link>
         <h1 style={{ fontSize: 28 }}>{data.title}</h1>
         <p className="muted">
-          {data.status === "expired" ? "Time ran out, answers saved so far were marked" : "Submitted"} {ago(data.started_at)} ago, {Math.max(1, Math.round(data.used_seconds / 60))} of {Math.round(data.duration_seconds / 60)} minutes used
+          {data.status === "expired" ? "Time ran out, answers saved so far were marked" : "Submitted"} {ago(data.started_at) === "now" ? "just now" : `${ago(data.started_at)} ago`}, {Math.max(1, Math.round(data.used_seconds / 60))} of {Math.round(data.duration_seconds / 60)} minutes used
         </p>
       </div>
 
@@ -152,7 +152,7 @@ export function Result({ id }: { id: string }) {
                 <span className={r.verdict === "correct" ? "ok" : r.verdict === "wrong" ? "bad" : "muted"} style={{ fontWeight: 500 }}>
                   {r.verdict === "correct" ? "Correct" : r.verdict === "wrong" ? "Wrong" : "Skipped"}
                 </span>
-                {r.time_ms > 0 && <span className="muted" style={{ fontSize: 13 }}>{Math.round(r.time_ms / 1000)} s</span>}
+                {r.time_ms >= 1000 && <span className="muted" style={{ fontSize: 13 }}>{Math.round(r.time_ms / 1000)} s</span>}
               </div>
               <p style={{ margin: "8px 0" }}>{r.stem}</p>
               <p className="ink2" style={{ fontSize: 14 }}>You chose {text(r.chosen)}. Correct answer: {text(r.correct_index)}.</p>

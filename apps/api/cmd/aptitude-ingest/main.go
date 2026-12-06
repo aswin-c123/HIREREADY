@@ -183,6 +183,7 @@ func build(r mqaRow, aqua map[string]aquaRow) (aptitude.ContentQuestion, string)
 	if !ok1 {
 		return none, "skip: damaged text"
 	}
+	stem = mathqa.Spacing(stem)
 	letters := []string{"a", "b", "c", "d", "e"}
 	var options []string
 	correctIdx := -1
@@ -198,10 +199,16 @@ func build(r mqaRow, aqua map[string]aquaRow) (aptitude.ContentQuestion, string)
 		if l == strings.ToLower(r.Correct) {
 			correctIdx = len(options)
 		}
-		options = append(options, ct)
+		options = append(options, mathqa.Spacing(ct))
 	}
 	if correctIdx < 0 || len(options) < 4 {
 		return none, "skip: options"
+	}
+	letterPrefix := regexp.MustCompile(`^[a-eA-E]\s*[).]`)
+	for _, o := range options {
+		if letterPrefix.MatchString(o) {
+			return none, "skip: option keeps its letter"
+		}
 	}
 	distinct := map[string]bool{}
 	for _, o := range options {
@@ -213,6 +220,15 @@ func build(r mqaRow, aqua map[string]aquaRow) (aptitude.ContentQuestion, string)
 	expl, ok := mathqa.Explanation(a.Rationale, strings.ToUpper(r.Correct))
 	if !ok {
 		return none, "skip: no usable solution"
+	}
+	letterText := map[string]string{}
+	for l, t := range ao {
+		if ct, good := mathqa.CleanText(t); good {
+			letterText[strings.ToUpper(l)] = mathqa.Spacing(ct)
+		}
+	}
+	if expl, ok = mathqa.RewriteOptionRefs(expl, letterText); !ok {
+		return none, "skip: solution cites an option letter"
 	}
 	topic := mathqa.Classify(stem, r.Category)
 	if topic == "" {

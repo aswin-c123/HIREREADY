@@ -109,3 +109,41 @@ func TestClassify(t *testing.T) {
 		}
 	}
 }
+
+func TestSpacing(t *testing.T) {
+	cases := map[string]string{
+		"10 men do a work in 10days": "10 men do a work in 10 days",
+		"100hours":                   "100 hours",
+		"the 2nd and 5th of May":     "the 2nd and 5th of May",
+		"72 km/hr":                   "72 km/hr",
+		"10km/hr":                    "10 km/hr",
+		"6x + 5":                     "6x + 5",
+	}
+	for in, want := range cases {
+		if got := Spacing(in); got != want {
+			t.Errorf("Spacing(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestRewriteOptionRefs(t *testing.T) {
+	texts := map[string]string{"A": "12 days", "B": "15 days"}
+	got, ok := RewriteOptionRefs("So B takes 10 days. Therefore, the answer is B; 15.", texts)
+	if !ok || got != "So B takes 10 days. Therefore, the answer is 15 days; 15." {
+		t.Fatalf("%q %v", got, ok)
+	}
+	if got, _ := RewriteOptionRefs("Hence Option A is wrong", texts); got != "Hence 12 days is wrong" {
+		t.Fatalf("%q", got)
+	}
+	if _, ok := RewriteOptionRefs("the answer is E", texts); ok {
+		t.Fatal("an unknown letter must be reported")
+	}
+	for _, s := range []string{"so answer is c) 48", "hence answer is c. 75", "answer is A=1600", "(answer is d) 10)"} {
+		if _, ok := RewriteOptionRefs(s, map[string]string{"A": "1", "B": "2", "C": "3", "D": "4"}); ok {
+			t.Fatalf("%q restates the value after the letter and must be rejected", s)
+		}
+	}
+	if got, ok := RewriteOptionRefs("the answer is (B).", texts); !ok || got != "the answer is 15 days." {
+		t.Fatalf("%q %v", got, ok)
+	}
+}

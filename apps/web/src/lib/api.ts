@@ -62,5 +62,6 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     }
     throw new ApiError(res.status, code, message);
   }
+  if (res.status === 204) return undefined as T; // saves answer with no body
   return (await res.json()) as T;
 }
