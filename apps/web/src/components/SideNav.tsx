@@ -16,7 +16,7 @@ const icons: Record<string, ReactNode> = {
 
 const items = [
   { key: "dashboard", label: "Dashboard", href: "/dashboard" },
-  { key: "aptitude", label: "Aptitude" },
+  { key: "aptitude", label: "Aptitude", href: "/aptitude" },
   { key: "core", label: "Core CS" },
   { key: "dsa", label: "DSA roadmap", href: "/dsa" },
   { key: "arena", label: "1v1 arena" },
