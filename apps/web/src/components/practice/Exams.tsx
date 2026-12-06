@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { LoadError, Loading } from "@/components/States";
 import { api, ApiError } from "@/lib/api";
-import { type Overview, marks } from "@/lib/aptitude";
+import { MODULES, type ModuleKey, type Overview, marks, moduleOfExam } from "@/lib/aptitude";
 import { ago } from "@/lib/format";
 import { useApi } from "@/lib/useApi";
 
@@ -13,14 +13,16 @@ type Template = { slug: string; name: string; description: string; topics: strin
 type ExamList = {
   templates: Template[];
   active: string | null;
+  active_module: string;
   history: { id: string; title: string; status: string; started_at: string; score: number; correct: number; wrong: number; skipped: number }[];
   marks: { correct: number; wrong: number };
 };
 
-export function Exams() {
+export function Exams({ mod }: { mod: ModuleKey }) {
+  const m = MODULES[mod];
   const router = useRouter();
-  const list = useApi<ExamList>("/aptitude/exams");
-  const ov = useApi<Overview>("/aptitude");
+  const list = useApi<ExamList>(`${m.base}/exams`);
+  const ov = useApi<Overview>(m.base);
   const [chosen, setChosen] = useState<string[]>([]);
   const [count, setCount] = useState(15);
   const [minutes, setMinutes] = useState(20);
@@ -36,8 +38,8 @@ export function Exams() {
     setBusy(true);
     setMsg("");
     try {
-      const r = await api<{ id: string }>("/aptitude/exams", { method: "POST", body: JSON.stringify(body) });
-      router.push(`/aptitude/exam/${r.id}`);
+      const r = await api<{ id: string }>(`${m.base}/exams`, { method: "POST", body: JSON.stringify(body) });
+      router.push(`${m.base}/exam/${r.id}`);
     } catch (e) {
       const err = e instanceof ApiError ? e : new ApiError(0, "network", "Could not reach the server");
       setMsg(err.message);
@@ -53,7 +55,7 @@ export function Exams() {
   return (
     <div style={{ maxWidth: 1100, margin: "0 auto", display: "flex", flexDirection: "column", gap: 16 }}>
       <div>
-        <Link href="/aptitude" className="ink2" style={{ fontSize: 14 }}>Aptitude</Link>
+        <Link href={m.base} className="ink2" style={{ fontSize: 14 }}>{m.label}</Link>
         <h1 style={{ fontSize: 28 }}>Mock exams</h1>
         <p className="muted">Timed, one question at a time. Questions and option order are shuffled for every attempt.</p>
       </div>
@@ -61,7 +63,7 @@ export function Exams() {
       {d.active && (
         <div className="card" role="status" style={{ padding: 20, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 16, borderColor: "var(--color-accent)" }}>
           <p style={{ flex: "1 1 260px" }}>You have an exam running. Finish or submit it before starting another.</p>
-          <Link href={`/aptitude/exam/${d.active}`} className="btn btn-primary">Continue exam</Link>
+          <Link href={`${moduleOfExam(d.active_module).base}/exam/${d.active}`} className="btn btn-primary">Continue exam</Link>
         </div>
       )}
       {msg && <p role="alert" className="bad" style={{ fontSize: 14 }}>{msg}</p>}
@@ -123,9 +125,9 @@ export function Exams() {
                   <tr key={h.id} style={{ borderTop: "1px solid var(--color-rule)" }}>
                     <td style={{ padding: "10px 8px" }}>
                       {h.status === "in_progress" ? (
-                        <Link href={`/aptitude/exam/${h.id}`} style={{ textDecoration: "underline" }}>{h.title} (running)</Link>
+                        <Link href={`${m.base}/exam/${h.id}`} style={{ textDecoration: "underline" }}>{h.title} (running)</Link>
                       ) : (
-                        <Link href={`/aptitude/exam/${h.id}/result`} style={{ textDecoration: "underline" }}>{h.title}</Link>
+                        <Link href={`${m.base}/exam/${h.id}/result`} style={{ textDecoration: "underline" }}>{h.title}</Link>
                       )}
                     </td>
                     <td className="num" style={{ padding: "10px 8px" }}>{h.status === "in_progress" ? "" : marks(h.score)}</td>

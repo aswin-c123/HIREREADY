@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LoadError, Loading } from "@/components/States";
 import { api, ApiError } from "@/lib/api";
-import { type Option, type Overview, nowMs, pct } from "@/lib/aptitude";
+import { MODULES, type ModuleKey, type Option, type Overview, type TopicNote, nowMs, pct } from "@/lib/aptitude";
 
-type Question = { id: string; stem: string; difficulty: string; options: Option[]; topic: { slug: string; name: string } };
+type Question = { id: string; stem: string; difficulty: string; options: Option[]; topic: { slug: string; name: string; note: TopicNote | null } };
 type Checked = { correct: boolean; correct_index: number; explanation: string };
 
 const LETTERS = "ABCDEF";
@@ -17,7 +17,8 @@ const REASONS: [string, string][] = [
   ["other", "Something else"],
 ];
 
-export function Practice({ topic }: { topic: string }) {
+export function Practice({ mod, topic }: { mod: ModuleKey; topic: string }) {
+  const m = MODULES[mod];
   const [q, setQ] = useState<Question | null>(null);
   const [err, setErr] = useState<ApiError | null>(null);
   const [picked, setPicked] = useState<number | null>(null);
@@ -31,13 +32,13 @@ export function Practice({ topic }: { topic: string }) {
 
   const fetchNext = useCallback(async () => {
     try {
-      const next = await api<Question>(`/aptitude/topics/${topic}/next`);
+      const next = await api<Question>(`${m.base}/topics/${topic}/next`);
       shownAt.current = nowMs();
       setQ(next);
     } catch (e) {
       setErr(e instanceof ApiError ? e : new ApiError(0, "network", "Could not reach the server"));
     }
-  }, [topic]);
+  }, [topic, m.base]);
 
   // The Next button and the retry button: clear the last question, then fetch another.
   function load() {
@@ -51,7 +52,7 @@ export function Practice({ topic }: { topic: string }) {
 
   useEffect(() => {
     let live = true;
-    api<Question>(`/aptitude/topics/${topic}/next`)
+    api<Question>(`${m.base}/topics/${topic}/next`)
       .then((next) => {
         if (!live) return;
         shownAt.current = nowMs();
@@ -60,7 +61,7 @@ export function Practice({ topic }: { topic: string }) {
       .catch((e: unknown) => {
         if (live) setErr(e instanceof ApiError ? e : new ApiError(0, "network", "Could not reach the server"));
       });
-    api<Overview>("/aptitude")
+    api<Overview>(m.base)
       .then((o) => {
         const t = o.topics.find((x) => x.slug === topic);
         if (live && t) setStats({ answered: t.answered, correct: t.correct });
@@ -69,13 +70,13 @@ export function Practice({ topic }: { topic: string }) {
     return () => {
       live = false;
     };
-  }, [topic]);
+  }, [topic, m.base]);
 
   async function check() {
     if (!q || picked === null || busy) return;
     setBusy(true);
     try {
-      const r = await api<Checked>(`/aptitude/questions/${q.id}/answer`, {
+      const r = await api<Checked>(`${m.base}/questions/${q.id}/answer`, {
         method: "POST",
         body: JSON.stringify({ chosen: picked, time_ms: nowMs() - shownAt.current }),
       });
@@ -92,7 +93,7 @@ export function Practice({ topic }: { topic: string }) {
   async function report(reason: string) {
     if (!q) return;
     try {
-      await api(`/aptitude/questions/${q.id}/report`, { method: "POST", body: JSON.stringify({ reason }) });
+      await api(`${m.base}/questions/${q.id}/report`, { method: "POST", body: JSON.stringify({ reason }) });
       setReported(true);
       setReporting(false);
     } catch {
@@ -100,7 +101,7 @@ export function Practice({ topic }: { topic: string }) {
     }
   }
 
-  const back = <Link href="/aptitude" className="ink2" style={{ fontSize: 14 }}>Aptitude</Link>;
+  const back = <Link href={m.base} className="ink2" style={{ fontSize: 14 }}>{m.label}</Link>;
   if (err && !q) {
     const empty = err.code === "no_questions" || err.code === "not_found";
     return (
@@ -125,12 +126,22 @@ export function Practice({ topic }: { topic: string }) {
       </div>
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 16, alignItems: "flex-start" }}>
-        <section className="card" style={{ flex: "2 1 560px", minWidth: 0, padding: 24, display: "flex", flexDirection: "column", gap: 20 }}>
+        <div style={{ flex: "2 1 560px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
+        {q.topic.note && (
+          <details className="card" style={{ padding: "16px 24px" }}>
+            <summary style={{ cursor: "pointer", fontWeight: 500 }}>Background: {q.topic.name}</summary>
+            <p className="ink2" style={{ lineHeight: 1.6, marginTop: 12 }}>{q.topic.note.text}</p>
+            <p className="muted" style={{ fontSize: 13, marginTop: 8 }}>
+              From <a href={q.topic.note.url} target="_blank" rel="noreferrer noopener" style={{ textDecoration: "underline" }}>{q.topic.note.source}</a>, {q.topic.note.license}.
+            </p>
+          </details>
+        )}
+        <section className="card" style={{ minWidth: 0, padding: 24, display: "flex", flexDirection: "column", gap: 20 }}>
           <div style={{ display: "flex", gap: 8 }}>
-            <span className="tag">{q.difficulty[0].toUpperCase() + q.difficulty.slice(1)}</span>
+            {m.showDifficulty && <span className="tag">{q.difficulty[0].toUpperCase() + q.difficulty.slice(1)}</span>}
             <span className="tag">Question {session.length + (checked ? 0 : 1)} of this session</span>
           </div>
-          <p style={{ fontSize: 18, lineHeight: 1.55 }}>{q.stem}</p>
+          <p style={{ fontSize: 18, lineHeight: 1.55, whiteSpace: "pre-line" }}>{q.stem}</p>
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }} role="group" aria-label="Answer options">
             {q.options.map((o, i) => {
               let cls = "opt";
@@ -179,6 +190,7 @@ export function Practice({ topic }: { topic: string }) {
             </div>
           )}
         </section>
+        </div>
 
         <aside className="card" style={{ flex: "1 1 280px", padding: 24 }}>
           <h2 style={{ fontSize: 17, marginBottom: 12 }}>Your topic stats</h2>

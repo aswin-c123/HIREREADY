@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { LoadError, Loading } from "@/components/States";
 import { api, ApiError } from "@/lib/api";
-import { type Option, marks, pct } from "@/lib/aptitude";
+import { MODULES, type ModuleKey, type Option, marks, pct } from "@/lib/aptitude";
 import { ago } from "@/lib/format";
 import { useApi } from "@/lib/useApi";
 
@@ -50,16 +50,17 @@ const ordinal = (n: number) => {
   return n + (s[(v - 20) % 10] ?? s[v] ?? s[0]);
 };
 
-export function Result({ id }: { id: string }) {
+export function Result({ mod, id }: { mod: ModuleKey; id: string }) {
+  const m = MODULES[mod];
   const router = useRouter();
-  const { data, error, reload } = useApi<ResultData>(`/aptitude/exams/${id}/result`);
+  const { data, error, reload } = useApi<ResultData>(`${m.base}/exams/${id}/result`);
   const [show, setShow] = useState<"missed" | "all">("missed");
   const [reported, setReported] = useState<Set<string>>(new Set());
 
   // The exam is still running: go back to it.
   useEffect(() => {
-    if (error?.code === "exam_running") router.replace(`/aptitude/exam/${id}`);
-  }, [error, id, router]);
+    if (error?.code === "exam_running") router.replace(`${m.base}/exam/${id}`);
+  }, [error, id, router, m.base]);
 
   if (error && error.code !== "exam_running") return <LoadError message={error.message} onRetry={reload} />;
   if (!data) return <Loading label="Loading your result" />;
@@ -78,7 +79,7 @@ export function Result({ id }: { id: string }) {
 
   async function report(qid: string) {
     try {
-      await api(`/aptitude/questions/${qid}/report`, { method: "POST", body: JSON.stringify({ reason: "wrong_answer" }) });
+      await api(`${m.base}/questions/${qid}/report`, { method: "POST", body: JSON.stringify({ reason: "wrong_answer" }) });
       setReported((s) => new Set(s).add(qid));
     } catch (e) {
       if (!(e instanceof ApiError)) throw e;
@@ -88,7 +89,7 @@ export function Result({ id }: { id: string }) {
   return (
     <div style={{ maxWidth: 1100, margin: "0 auto", display: "flex", flexDirection: "column", gap: 16 }}>
       <div>
-        <Link href="/aptitude/exams" className="ink2" style={{ fontSize: 14 }}>Mock exams</Link>
+        <Link href={`${m.base}/exams`} className="ink2" style={{ fontSize: 14 }}>Mock exams</Link>
         <h1 style={{ fontSize: 28 }}>{data.title}</h1>
         <p className="muted">
           {data.status === "expired" ? "Time ran out, answers saved so far were marked" : "Submitted"} {ago(data.started_at) === "now" ? "just now" : `${ago(data.started_at)} ago`}, {Math.max(1, Math.round(data.used_seconds / 60))} of {Math.round(data.duration_seconds / 60)} minutes used
@@ -154,7 +155,7 @@ export function Result({ id }: { id: string }) {
                 </span>
                 {r.time_ms >= 1000 && <span className="muted" style={{ fontSize: 13 }}>{Math.round(r.time_ms / 1000)} s</span>}
               </div>
-              <p style={{ margin: "8px 0" }}>{r.stem}</p>
+              <p style={{ margin: "8px 0", whiteSpace: "pre-line" }}>{r.stem}</p>
               <p className="ink2" style={{ fontSize: 14 }}>You chose {text(r.chosen)}. Correct answer: {text(r.correct_index)}.</p>
               {r.explanation && <p className="ink2" style={{ fontSize: 14, marginTop: 6, lineHeight: 1.6, whiteSpace: "pre-line" }}>{r.explanation}</p>}
               {reported.has(r.id) ? (
@@ -168,8 +169,8 @@ export function Result({ id }: { id: string }) {
       </section>
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
-        <Link href="/aptitude/exams" className="btn btn-primary">Take another exam</Link>
-        <Link href="/aptitude" className="btn">Back to Aptitude</Link>
+        <Link href={`${m.base}/exams`} className="btn btn-primary">Take another exam</Link>
+        <Link href={m.base} className="btn">Back to {m.label}</Link>
       </div>
     </div>
   );

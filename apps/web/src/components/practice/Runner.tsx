@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LoadError, Loading } from "@/components/States";
 import { api, ApiError } from "@/lib/api";
-import { type Option, clock, nowMs } from "@/lib/aptitude";
+import { MODULES, type ModuleKey, type Option, clock, nowMs } from "@/lib/aptitude";
 
 type Q = { id: string; stem: string; options: Option[] };
 type Ans = { chosen: number | null; flagged: boolean };
@@ -14,7 +14,8 @@ type Exam =
 
 const LETTERS = "ABCDEF";
 
-export function Runner({ id }: { id: string }) {
+export function Runner({ mod, id }: { mod: ModuleKey; id: string }) {
+  const m = MODULES[mod];
   const router = useRouter();
   const [exam, setExam] = useState<Exam | null>(null);
   const [err, setErr] = useState<ApiError | null>(null);
@@ -29,10 +30,10 @@ export function Runner({ id }: { id: string }) {
   const enteredAt = useRef(0);
   const ended = useRef(false);
 
-  const toResult = useCallback(() => router.replace(`/aptitude/exam/${id}/result`), [router, id]);
+  const toResult = useCallback(() => router.replace(`${m.base}/exam/${id}/result`), [router, id, m.base]);
 
   useEffect(() => {
-    api<Exam>(`/aptitude/exams/${id}`)
+    api<Exam>(`${m.base}/exams/${id}`)
       .then((e) => {
         if (e.finished) return toResult();
         offset.current = Date.parse(e.server_now) - nowMs();
@@ -42,21 +43,21 @@ export function Runner({ id }: { id: string }) {
         setExam(e);
       })
       .catch((e: unknown) => setErr(e instanceof ApiError ? e : new ApiError(0, "network", "Could not reach the server")));
-  }, [id, toResult]);
+  }, [id, toResult, m.base]);
 
   const submit = useCallback(async () => {
     if (ended.current) return;
     ended.current = true;
     setSubmitting(true);
     try {
-      await api(`/aptitude/exams/${id}/submit`, { method: "POST" });
+      await api(`${m.base}/exams/${id}/submit`, { method: "POST" });
       toResult();
     } catch (e) {
       ended.current = false;
       setSubmitting(false);
       setSaveErr(e instanceof ApiError ? e.message : "Could not submit. Try again.");
     }
-  }, [id, toResult]);
+  }, [id, toResult, m.base]);
 
   // The server owns the deadline; this clock only displays it and triggers the submit.
   useEffect(() => {
@@ -82,7 +83,7 @@ export function Runner({ id }: { id: string }) {
     enteredAt.current = nowMs();
     setAns((m) => ({ ...m, [qid]: next }));
     try {
-      await api(`/aptitude/exams/${id}/answers/${qid}`, { method: "PUT", body: JSON.stringify({ chosen: next.chosen, flagged: next.flagged, time_ms }) });
+      await api(`${m.base}/exams/${id}/answers/${qid}`, { method: "PUT", body: JSON.stringify({ chosen: next.chosen, flagged: next.flagged, time_ms }) });
       setSaveErr("");
     } catch (e) {
       if (e instanceof ApiError && e.code === "time_up") return void submit();
@@ -127,7 +128,7 @@ export function Runner({ id }: { id: string }) {
       <div style={{ flex: 1, display: "flex", flexWrap: "wrap", gap: 24, padding: 24, maxWidth: 1280, width: "100%", margin: "0 auto" }}>
         <main style={{ flex: "3 1 520px", minWidth: 0, display: "flex", flexDirection: "column", gap: 20 }}>
           <div className="ink2 num" style={{ fontSize: 14 }}>Question {cur + 1} of {qs.length}</div>
-          <p style={{ fontSize: 20, lineHeight: 1.55 }}>{q.stem}</p>
+          <p style={{ fontSize: 20, lineHeight: 1.55, whiteSpace: "pre-line" }}>{q.stem}</p>
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }} role="group" aria-label="Answer options">
             {q.options.map((o, i) => (
               <button key={o.index} type="button" className={a.chosen === o.index ? "opt sel" : "opt"} aria-pressed={a.chosen === o.index} onClick={() => save(q.id, { ...a, chosen: o.index })}>

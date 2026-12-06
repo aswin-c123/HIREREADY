@@ -1,39 +1,45 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { LoadError, Loading } from "@/components/States";
-import { type Overview, marks, pct } from "@/lib/aptitude";
+import { MODULES, type ModuleKey, type Overview, marks, pct } from "@/lib/aptitude";
 import { ago } from "@/lib/format";
 import { useApi } from "@/lib/useApi";
 
-export function Home() {
-  const { data, error, reload } = useApi<Overview>("/aptitude");
+export function Home({ mod }: { mod: ModuleKey }) {
+  const m = MODULES[mod];
+  const { data, error, reload } = useApi<Overview>(m.base);
+  const [pick, setPick] = useState<string | null>(null);
   if (error) return <LoadError message={error.message} onRetry={reload} />;
-  if (!data) return <Loading label="Loading Aptitude" />;
+  if (!data) return <Loading label={`Loading ${m.label}`} />;
 
   const live = data.subjects.filter((s) => s.is_live);
   const soon = data.subjects.filter((s) => !s.is_live);
-  const topics = data.topics.filter((t) => live.some((s) => s.slug === t.subject));
+  const current = live.find((s) => s.slug === pick) ?? live[0];
+  const topics = data.topics.filter((t) => t.subject === current?.slug);
 
   return (
     <div style={{ maxWidth: 1100, margin: "0 auto", display: "flex", flexDirection: "column", gap: 16 }}>
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "16px 24px" }}>
         <div style={{ flex: "1 1 280px" }}>
-          <h1 style={{ fontSize: 28 }}>Aptitude</h1>
-          <p className="muted">Practice by topic, then test yourself against the clock</p>
+          <h1 style={{ fontSize: 28 }}>{m.label}</h1>
+          <p className="muted">{m.tagline}</p>
         </div>
-        <Link href="/aptitude/exams" className="btn btn-primary">Take a mock exam</Link>
+        <Link href={`${m.base}/exams`} className="btn btn-primary">Take a mock exam</Link>
       </div>
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-        {live.map((s) => <span key={s.slug} className="tag on">{s.name}</span>)}
+        {live.map((s) => (
+          <button key={s.slug} type="button" className={s.slug === current?.slug ? "tag on" : "tag"} aria-pressed={s.slug === current?.slug} onClick={() => setPick(s.slug)}>{s.name}</button>
+        ))}
         {soon.map((s) => <span key={s.slug} className="tag" style={{ opacity: 0.7 }}>{s.name}, coming soon</span>)}
       </div>
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
         <section className="card" style={{ flex: "2 1 560px", minWidth: 0, padding: 24 }}>
-          <h2 style={{ fontSize: 17, marginBottom: 4 }}>Quantitative topics</h2>
-          <p className="muted" style={{ fontSize: 14, marginBottom: 16 }}>Pick a topic. Each question shows the worked solution after you answer.</p>
+          <h2 style={{ fontSize: 17, marginBottom: 4 }}>{current?.name} topics</h2>
+          <p className="muted" style={{ fontSize: 14, marginBottom: 16 }}>{m.topicsHint}</p>
           {topics.length === 0 ? (
             <p className="ink2">No questions yet. Import content with the seed-aptitude command.</p>
           ) : (
@@ -57,7 +63,7 @@ export function Home() {
                 return empty ? (
                   <div key={t.slug} className="row" style={{ ...box, opacity: 0.6 }}>{card}</div>
                 ) : (
-                  <Link key={t.slug} href={`/aptitude/practice/${t.slug}`} className="row" style={box}>{card}</Link>
+                  <Link key={t.slug} href={`${m.base}/practice/${t.slug}`} className="row" style={box}>{card}</Link>
                 );
               })}
             </div>
@@ -71,7 +77,7 @@ export function Home() {
             <p className="ink2" style={{ fontSize: 14 }}>Nothing yet. Answer at least 5 questions in a topic and the weak ones show here.</p>
           ) : (
             data.weak.map((w) => (
-              <Link key={w.slug} href={`/aptitude/practice/${w.slug}`} className="row" style={{ display: "block", padding: "12px 8px" }}>
+              <Link key={w.slug} href={`${m.base}/practice/${w.slug}`} className="row" style={{ display: "block", padding: "12px 8px" }}>
                 <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
                   <span style={{ fontWeight: 500 }}>{w.name}</span>
                   <span className="num bad">{pct(w.correct, w.answered)}%</span>
@@ -81,7 +87,7 @@ export function Home() {
             ))
           )}
           <div style={{ borderTop: "1px solid var(--color-rule)", marginTop: 12, paddingTop: 16 }}>
-            <div className="ink2" style={{ fontSize: 14 }}>Aptitude score</div>
+            <div className="ink2" style={{ fontSize: 14 }}>{m.label} score</div>
             <div className="num" style={{ fontSize: 32, fontWeight: 500 }}>
               {data.score.percent ?? "none"}
               {data.score.percent != null && <span className="muted" style={{ fontSize: 16 }}> / 100</span>}
@@ -99,7 +105,7 @@ export function Home() {
           <p className="ink2" style={{ fontSize: 14 }}>No exams yet. Your results and review appear here.</p>
         ) : (
           data.recent_exams.map((e) => (
-            <Link key={e.id} href={`/aptitude/exam/${e.id}/result`} className="row" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 16px", padding: "12px 8px" }}>
+            <Link key={e.id} href={`${m.base}/exam/${e.id}/result`} className="row" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 16px", padding: "12px 8px" }}>
               <div style={{ flex: "1 1 220px" }}>
                 <div style={{ fontWeight: 500 }}>{e.title}</div>
                 <div className="muted" style={{ fontSize: 13 }}>{ago(e.started_at)} ago{e.status === "expired" ? ", time ran out" : ""}</div>
@@ -111,8 +117,8 @@ export function Home() {
         )}
       </section>
       <p className="muted" style={{ fontSize: 13 }}>
-        Questions come from open research datasets, checked against their answer formulas.{" "}
-        <Link href="/aptitude/sources" style={{ textDecoration: "underline" }}>Question sources</Link>
+        {m.credit}{" "}
+        <Link href={`${m.base}/sources`} style={{ textDecoration: "underline" }}>Question sources</Link>
       </p>
     </div>
   );

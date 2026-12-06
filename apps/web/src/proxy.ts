@@ -11,5 +11,5 @@ export default auth((req) => {
 });
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/dsa/:path*", "/aptitude/:path*", "/problems/:path*"],
+  matcher: ["/dashboard/:path*", "/dsa/:path*", "/aptitude/:path*", "/core-cs/:path*", "/problems/:path*"],
 };
