@@ -32,5 +32,9 @@ if [ "${1:-}" = "--seed" ] || [ "$count" = "0" ]; then
   compose run --rm --no-deps api seed -dir /content/dsa
 fi
 
+# Aptitude content is small and the import is idempotent, so it runs on every deploy to keep questions in step with the code.
+echo "== importing Aptitude content"
+compose run --rm --no-deps api seed-aptitude -dir /content/aptitude
+
 docker image prune -f >/dev/null
 echo "== live at https://$SITE_ADDRESS"

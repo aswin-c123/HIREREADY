@@ -108,6 +108,9 @@ func (h *Handlers) Get(c *gin.Context) {
 		Week  string `json:"week"`
 		Score int    `json:"score"`
 	}
+	acc, _ := h.Q.AptRecentAccuracy(c, uid)
+	aptActive := acc.Answered > 0
+	dsaTrendActive := totals.Solved > 0
 	trend := make([]point, 0, 8)
 	for i := 7; i >= 0; i-- {
 		end := thisMonday.AddDate(0, 0, -7*i+7) // exclusive end of that week, in UTC dates
@@ -117,11 +120,17 @@ func (h *Handlers) Get(c *gin.Context) {
 				n++
 			}
 		}
-		s := 0
-		if totals.Total > 0 {
-			s = int(math.Round(100 * float64(n) / float64(totals.Total)))
+		var parts []int
+		if dsaTrendActive && totals.Total > 0 {
+			parts = append(parts, int(math.Round(100*float64(n)/float64(totals.Total))))
 		}
-		trend = append(trend, point{Week: thisMonday.AddDate(0, 0, -7*i).Format("2006-01-02"), Score: s})
+		if aptActive {
+			asOf, _ := h.Q.AptAccuracyAsOf(c, gen.AptAccuracyAsOfParams{UserID: uid, CreatedAt: time.Date(end.Year(), end.Month(), end.Day(), 0, 0, 0, 0, loc)})
+			if asOf.Answered > 0 {
+				parts = append(parts, ModuleScore(int(asOf.Correct), int(asOf.Answered)))
+			}
+		}
+		trend = append(trend, point{Week: thisMonday.AddDate(0, 0, -7*i).Format("2006-01-02"), Score: Readiness(parts)})
 	}
 
 	recent, _ := h.Q.RecentSubmissions(c, gen.RecentSubmissionsParams{UserID: uid, Limit: 5})
@@ -129,8 +138,9 @@ func (h *Handlers) Get(c *gin.Context) {
 	stats, _ := h.Q.TopicSubmitStats(c, uid)
 
 	dsaActive := totals.Solved > 0 || len(recent) > 0
+	aptScore := ModuleScore(int(acc.Correct), int(acc.Answered))
 	modules := []module{
-		{Key: "aptitude", Label: "Aptitude", Status: "not_started", Href: "/aptitude"},
+		aptModule(acc.Answered, aptScore),
 		{Key: "core_cs", Label: "Core CS", Status: "not_started", Href: "/core-cs"},
 		{Key: "dsa", Label: "DSA", Status: "active", Value: itoa(int(totals.Solved)) + " of " + itoa(int(totals.Total)), Sub: "Problems solved", Href: "/dsa"},
 		{Key: "arena", Label: "Arena rating", Status: "not_started", Href: "/arena"},
@@ -139,9 +149,18 @@ func (h *Handlers) Get(c *gin.Context) {
 	}
 
 	readiness := gin.H{"score": nil, "basis": []string{}, "change": nil}
+	var parts []int
+	basis := []string{}
 	if dsaActive {
-		change := trend[7].Score - trend[6].Score
-		readiness = gin.H{"score": dsaScore, "basis": []string{"DSA"}, "change": change}
+		parts = append(parts, dsaScore)
+		basis = append(basis, "DSA")
+	}
+	if aptActive {
+		parts = append(parts, aptScore)
+		basis = append(basis, "Aptitude")
+	}
+	if len(parts) > 0 {
+		readiness = gin.H{"score": Readiness(parts), "basis": basis, "change": trend[7].Score - trend[6].Score}
 	}
 
 	var weakAreas []weak
@@ -157,6 +176,15 @@ func (h *Handlers) Get(c *gin.Context) {
 			Topic: s.Name, Module: "DSA", Pct: rate, Display: itoa(rate) + "%",
 			Meta: "DSA. " + itoa(int(s.Accepted)) + " of " + itoa(int(s.Submissions)) + " submissions accepted",
 			Href: "/dsa?topic=" + s.Slug,
+		})
+	}
+	aptWeak, _ := h.Q.AptWeakTopics(c, uid)
+	for _, w := range aptWeak {
+		rate := ModuleScore(int(w.Correct), int(w.Answered))
+		weakAreas = append(weakAreas, weak{
+			Topic: w.Name, Module: "Aptitude", Pct: rate, Display: itoa(rate) + "%",
+			Meta: "Aptitude. " + itoa(int(w.Correct)) + " of " + itoa(int(w.Answered)) + " answers correct",
+			Href: "/aptitude/practice/" + w.Slug,
 		})
 	}
 	sort.Slice(weakAreas, func(i, j int) bool { return weakAreas[i].Pct < weakAreas[j].Pct })
@@ -183,3 +211,31 @@ func (h *Handlers) Get(c *gin.Context) {
 }
 
 func itoa(n int) string { return strconv.Itoa(n) }
+
+// ModuleScore is a percentage rounded to a whole number; zero when nothing was answered.
+func ModuleScore(correct, answered int) int {
+	if answered <= 0 {
+		return 0
+	}
+	return int(math.Round(100 * float64(correct) / float64(answered)))
+}
+
+// Readiness averages the scores of the modules the student has started, equal weight.
+// Modules not started are left out, so an unbuilt or unused module never drags the score down.
+func Readiness(scores []int) int {
+	if len(scores) == 0 {
+		return 0
+	}
+	sum := 0
+	for _, s := range scores {
+		sum += s
+	}
+	return int(math.Round(float64(sum) / float64(len(scores))))
+}
+
+func aptModule(answered int32, score int) module {
+	if answered == 0 {
+		return module{Key: "aptitude", Label: "Aptitude", Status: "not_started", Href: "/aptitude"}
+	}
+	return module{Key: "aptitude", Label: "Aptitude", Status: "active", Value: itoa(score) + "%", Sub: "Accuracy, last " + itoa(int(answered)) + " answers", Href: "/aptitude"}
+}

@@ -75,3 +75,8 @@ LIMIT 3;
 INSERT INTO daily_activity (user_id, activity_date, mcqs_answered)
 VALUES ($1, $2, 1)
 ON CONFLICT (user_id, activity_date) DO UPDATE SET mcqs_answered = daily_activity.mcqs_answered + 1;
+
+-- name: AptAccuracyAsOf :one
+-- Accuracy over the user's last 100 answers given before a moment: one point on the readiness trend.
+SELECT count(*)::int AS answered, (count(*) FILTER (WHERE is_correct))::int AS correct
+FROM (SELECT is_correct FROM apt_practice_answers WHERE user_id = $1 AND created_at < $2 ORDER BY created_at DESC LIMIT 100) x;

@@ -13,6 +13,29 @@ import (
 	"github.com/google/uuid"
 )
 
+const aptAccuracyAsOf = `-- name: AptAccuracyAsOf :one
+SELECT count(*)::int AS answered, (count(*) FILTER (WHERE is_correct))::int AS correct
+FROM (SELECT is_correct FROM apt_practice_answers WHERE user_id = $1 AND created_at < $2 ORDER BY created_at DESC LIMIT 100) x
+`
+
+type AptAccuracyAsOfParams struct {
+	UserID    uuid.UUID `json:"user_id"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type AptAccuracyAsOfRow struct {
+	Answered int32 `json:"answered"`
+	Correct  int32 `json:"correct"`
+}
+
+// Accuracy over the user's last 100 answers given before a moment: one point on the readiness trend.
+func (q *Queries) AptAccuracyAsOf(ctx context.Context, arg AptAccuracyAsOfParams) (AptAccuracyAsOfRow, error) {
+	row := q.db.QueryRow(ctx, aptAccuracyAsOf, arg.UserID, arg.CreatedAt)
+	var i AptAccuracyAsOfRow
+	err := row.Scan(&i.Answered, &i.Correct)
+	return i, err
+}
+
 const aptBumpDailyPractice = `-- name: AptBumpDailyPractice :exec
 INSERT INTO daily_activity (user_id, activity_date, mcqs_answered)
 VALUES ($1, $2, 1)
