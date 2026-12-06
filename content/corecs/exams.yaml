@@ -1,0 +1,36 @@
+# Ready-made Core CS exams. Marking matches Aptitude: +1 for a right answer, -0.25 for a wrong one.
+# Counts and durations are proposals, not measured against real exams.
+templates:
+  - slug: cs-quick-mix
+    name: Core CS quick mix
+    description: A short mixed round across operating systems, networks and computer organization.
+    topics: []
+    count: 15
+    minutes: 15
+  - slug: cs-operating-systems
+    name: Operating systems round
+    description: Processes, memory, files and input/output.
+    topics: [os-overview, os-processes-threads, os-memory, os-files, os-io]
+    count: 20
+    minutes: 20
+  - slug: cs-computer-networks
+    name: Computer networks round
+    description: From the physical layer up to applications.
+    topics: [cn-overview, cn-physical, cn-data-link, cn-network, cn-transport, cn-application]
+    count: 20
+    minutes: 20
+  - slug: cs-computer-organization
+    name: Computer organization round
+    description: Data representation, storage, instructions, the CPU and buses.
+    topics: [co-overview, co-data-representation, co-storage, co-instruction, co-cpu, co-bus, co-io]
+    count: 20
+    minutes: 20
+  - slug: cs-full-mock
+    name: Core CS full mock
+    description: A long mixed exam across everything that is live.
+    topics: []
+    count: 50
+    minutes: 50
+marks:
+  correct: 1
+  wrong: 0.25

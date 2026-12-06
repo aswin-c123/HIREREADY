@@ -1,0 +1,43 @@
+module: corecs
+# Subjects and topics for Core CS. A subject with live: false shows as "coming soon" and has no questions.
+# Topics follow the structure of the CS-Bench dataset. A topic may carry a concept note, which must name its
+# source, a link and its licence (note, note_source, note_url, note_license).
+subjects:
+  - slug: operating-systems
+    name: Operating systems
+    live: true
+    topics:
+      - {slug: os-overview, name: Overview}
+      - {slug: os-processes-threads, name: Processes and threads}
+      - {slug: os-memory, name: Memory management}
+      - {slug: os-files, name: File management}
+      - {slug: os-io, name: Input/output management}
+  - slug: computer-networks
+    name: Computer networks
+    live: true
+    topics:
+      - {slug: cn-overview, name: Overview and architecture}
+      - {slug: cn-physical, name: Physical layer}
+      - {slug: cn-data-link, name: Data link layer}
+      - {slug: cn-network, name: Network layer}
+      - {slug: cn-transport, name: Transport layer}
+      - {slug: cn-application, name: Application layer}
+  - slug: computer-organization
+    name: Computer organization
+    live: true
+    topics:
+      - {slug: co-overview, name: Overview}
+      - {slug: co-data-representation, name: Data representation and operation}
+      - {slug: co-storage, name: Storage system}
+      - {slug: co-instruction, name: Instruction system}
+      - {slug: co-cpu, name: Central processing unit}
+      - {slug: co-bus, name: Bus}
+      - {slug: co-io, name: Input/output system}
+  - slug: dbms-sql
+    name: DBMS and SQL
+    live: false
+    topics: []
+  - slug: oop
+    name: Object-oriented programming
+    live: false
+    topics: []
