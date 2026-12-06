@@ -15,14 +15,19 @@ import (
 )
 
 const aptActiveExam = `-- name: AptActiveExam :one
-SELECT id FROM apt_exam_attempts WHERE user_id = $1 AND status = 'in_progress'
+SELECT id, module FROM apt_exam_attempts WHERE user_id = $1 AND status = 'in_progress'
 `
 
-func (q *Queries) AptActiveExam(ctx context.Context, userID uuid.UUID) (uuid.UUID, error) {
+type AptActiveExamRow struct {
+	ID     uuid.UUID `json:"id"`
+	Module string    `json:"module"`
+}
+
+func (q *Queries) AptActiveExam(ctx context.Context, userID uuid.UUID) (AptActiveExamRow, error) {
 	row := q.db.QueryRow(ctx, aptActiveExam, userID)
-	var id uuid.UUID
-	err := row.Scan(&id)
-	return id, err
+	var i AptActiveExamRow
+	err := row.Scan(&i.ID, &i.Module)
+	return i, err
 }
 
 const aptBumpDailyExam = `-- name: AptBumpDailyExam :exec
@@ -43,8 +48,8 @@ func (q *Queries) AptBumpDailyExam(ctx context.Context, arg AptBumpDailyExamPara
 
 const aptCreateExamAttempt = `-- name: AptCreateExamAttempt :one
 INSERT INTO apt_exam_attempts (user_id, template_id, title, question_ids, option_orders, duration_seconds,
-                               marks_correct, marks_wrong, deadline_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now() + ($6::int * interval '1 second'))
+                               marks_correct, marks_wrong, deadline_at, module)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now() + ($6::int * interval '1 second'), $9)
 RETURNING id, started_at, deadline_at
 `
 
@@ -57,6 +62,7 @@ type AptCreateExamAttemptParams struct {
 	DurationSeconds int32           `json:"duration_seconds"`
 	MarksCorrect    float64         `json:"marks_correct"`
 	MarksWrong      float64         `json:"marks_wrong"`
+	Module          string          `json:"module"`
 }
 
 type AptCreateExamAttemptRow struct {
@@ -75,6 +81,7 @@ func (q *Queries) AptCreateExamAttempt(ctx context.Context, arg AptCreateExamAtt
 		arg.DurationSeconds,
 		arg.MarksCorrect,
 		arg.MarksWrong,
+		arg.Module,
 	)
 	var i AptCreateExamAttemptRow
 	err := row.Scan(&i.ID, &i.StartedAt, &i.DeadlineAt)
@@ -120,7 +127,7 @@ func (q *Queries) AptExamAnswers(ctx context.Context, attemptID uuid.UUID) ([]Ap
 }
 
 const aptExamAttempt = `-- name: AptExamAttempt :one
-SELECT id, user_id, template_id, title, status, question_ids, option_orders, duration_seconds,
+SELECT id, user_id, template_id, module, title, status, question_ids, option_orders, duration_seconds,
        marks_correct, marks_wrong, started_at, deadline_at, finished_at, score, correct_count, wrong_count,
        skipped_count, now()::timestamptz AS server_now
 FROM apt_exam_attempts WHERE id = $1 AND user_id = $2
@@ -135,6 +142,7 @@ type AptExamAttemptRow struct {
 	ID              uuid.UUID       `json:"id"`
 	UserID          uuid.UUID       `json:"user_id"`
 	TemplateID      uuid.NullUUID   `json:"template_id"`
+	Module          string          `json:"module"`
 	Title           string          `json:"title"`
 	Status          string          `json:"status"`
 	QuestionIds     []uuid.UUID     `json:"question_ids"`
@@ -159,6 +167,7 @@ func (q *Queries) AptExamAttempt(ctx context.Context, arg AptExamAttemptParams) 
 		&i.ID,
 		&i.UserID,
 		&i.TemplateID,
+		&i.Module,
 		&i.Title,
 		&i.Status,
 		&i.QuestionIds,
@@ -211,8 +220,13 @@ func (q *Queries) AptExamAttemptByID(ctx context.Context, id uuid.UUID) (AptExam
 
 const aptExamHistory = `-- name: AptExamHistory :many
 SELECT id, title, status, started_at, finished_at, score, correct_count, wrong_count, skipped_count, template_id
-FROM apt_exam_attempts WHERE user_id = $1 ORDER BY started_at DESC LIMIT 20
+FROM apt_exam_attempts WHERE user_id = $1 AND module = $2 ORDER BY started_at DESC LIMIT 20
 `
+
+type AptExamHistoryParams struct {
+	UserID uuid.UUID `json:"user_id"`
+	Module string    `json:"module"`
+}
 
 type AptExamHistoryRow struct {
 	ID           uuid.UUID     `json:"id"`
@@ -227,8 +241,8 @@ type AptExamHistoryRow struct {
 	TemplateID   uuid.NullUUID `json:"template_id"`
 }
 
-func (q *Queries) AptExamHistory(ctx context.Context, userID uuid.UUID) ([]AptExamHistoryRow, error) {
-	rows, err := q.db.Query(ctx, aptExamHistory, userID)
+func (q *Queries) AptExamHistory(ctx context.Context, arg AptExamHistoryParams) ([]AptExamHistoryRow, error) {
+	rows, err := q.db.Query(ctx, aptExamHistory, arg.UserID, arg.Module)
 	if err != nil {
 		return nil, err
 	}
@@ -355,8 +369,13 @@ func (q *Queries) AptExamQuestionsWithKey(ctx context.Context, dollar_1 []uuid.U
 
 const aptExamTemplateBySlug = `-- name: AptExamTemplateBySlug :one
 SELECT id, slug, name, description, topic_slugs, question_count, duration_seconds, marks_correct, marks_wrong
-FROM apt_exam_templates WHERE slug = $1 AND is_active
+FROM apt_exam_templates WHERE slug = $1 AND is_active AND module = $2
 `
+
+type AptExamTemplateBySlugParams struct {
+	Slug   string `json:"slug"`
+	Module string `json:"module"`
+}
 
 type AptExamTemplateBySlugRow struct {
 	ID              uuid.UUID `json:"id"`
@@ -370,8 +389,8 @@ type AptExamTemplateBySlugRow struct {
 	MarksWrong      float64   `json:"marks_wrong"`
 }
 
-func (q *Queries) AptExamTemplateBySlug(ctx context.Context, slug string) (AptExamTemplateBySlugRow, error) {
-	row := q.db.QueryRow(ctx, aptExamTemplateBySlug, slug)
+func (q *Queries) AptExamTemplateBySlug(ctx context.Context, arg AptExamTemplateBySlugParams) (AptExamTemplateBySlugRow, error) {
+	row := q.db.QueryRow(ctx, aptExamTemplateBySlug, arg.Slug, arg.Module)
 	var i AptExamTemplateBySlugRow
 	err := row.Scan(
 		&i.ID,
@@ -389,7 +408,7 @@ func (q *Queries) AptExamTemplateBySlug(ctx context.Context, slug string) (AptEx
 
 const aptExamTemplates = `-- name: AptExamTemplates :many
 SELECT id, slug, name, description, topic_slugs, question_count, duration_seconds, marks_correct, marks_wrong
-FROM apt_exam_templates WHERE is_active ORDER BY order_index
+FROM apt_exam_templates WHERE is_active AND module = $1 ORDER BY order_index
 `
 
 type AptExamTemplatesRow struct {
@@ -404,8 +423,8 @@ type AptExamTemplatesRow struct {
 	MarksWrong      float64   `json:"marks_wrong"`
 }
 
-func (q *Queries) AptExamTemplates(ctx context.Context) ([]AptExamTemplatesRow, error) {
-	rows, err := q.db.Query(ctx, aptExamTemplates)
+func (q *Queries) AptExamTemplates(ctx context.Context, module string) ([]AptExamTemplatesRow, error) {
+	rows, err := q.db.Query(ctx, aptExamTemplates, module)
 	if err != nil {
 		return nil, err
 	}
@@ -554,7 +573,7 @@ const aptPickExamQuestions = `-- name: AptPickExamQuestions :many
 SELECT q.id FROM apt_questions q
 JOIN apt_topics t ON t.id = q.topic_id
 JOIN apt_subjects s ON s.id = t.subject_id
-WHERE q.status = 'active' AND s.is_live
+WHERE q.status = 'active' AND s.is_live AND s.module = $3
   AND (cardinality($1::text[]) = 0 OR t.slug = ANY($1::text[]))
 ORDER BY random()
 LIMIT $2
@@ -563,11 +582,12 @@ LIMIT $2
 type AptPickExamQuestionsParams struct {
 	Column1 []string `json:"column_1"`
 	Limit   int32    `json:"limit"`
+	Module  string   `json:"module"`
 }
 
-// Random active questions from the given topics (empty list = every live subject).
+// Random active questions from the given topics (empty list = every live subject of the module).
 func (q *Queries) AptPickExamQuestions(ctx context.Context, arg AptPickExamQuestionsParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, aptPickExamQuestions, arg.Column1, arg.Limit)
+	rows, err := q.db.Query(ctx, aptPickExamQuestions, arg.Column1, arg.Limit, arg.Module)
 	if err != nil {
 		return nil, err
 	}

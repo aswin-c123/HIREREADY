@@ -1,3 +1,4 @@
+module: aptitude
 # Subjects and topics. A subject with live: false shows as "coming soon" and its questions are never served.
 subjects:
   - slug: quantitative

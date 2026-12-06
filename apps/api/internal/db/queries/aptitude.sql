@@ -1,21 +1,22 @@
 -- name: AptSubjects :many
-SELECT id, slug, name, order_index, is_live FROM apt_subjects ORDER BY order_index;
+SELECT id, slug, name, order_index, is_live FROM apt_subjects WHERE module = $1 ORDER BY order_index;
 
 -- name: AptTopicsWithStats :many
 -- Active question count per topic plus this user's practice stats.
-SELECT t.id, t.slug, t.name, s.slug AS subject_slug,
+SELECT t.id, t.slug, t.name, t.note, t.note_source, t.note_url, t.note_license, s.slug AS subject_slug,
        (SELECT count(*) FROM apt_questions q WHERE q.topic_id = t.id AND q.status = 'active')::int AS question_count,
        COALESCE(st.answered, 0)::int AS answered,
        COALESCE(st.correct, 0)::int AS correct
 FROM apt_topics t
 JOIN apt_subjects s ON s.id = t.subject_id
 LEFT JOIN apt_user_topic_stats st ON st.topic_id = t.id AND st.user_id = $1
+WHERE s.module = $2
 ORDER BY s.order_index, t.order_index;
 
 -- name: AptTopicBySlug :one
-SELECT t.id, t.slug, t.name, s.is_live
+SELECT t.id, t.slug, t.name, t.note, t.note_source, t.note_url, t.note_license, s.is_live
 FROM apt_topics t JOIN apt_subjects s ON s.id = t.subject_id
-WHERE t.slug = $1;
+WHERE t.slug = $1 AND s.module = $2;
 
 -- name: AptNextPracticeQuestion :one
 -- Prefers questions this user has not answered yet, then the one answered longest ago.
@@ -62,12 +63,15 @@ WHERE id = $1;
 -- name: AptRecentAccuracy :one
 -- Accuracy over the user's last 100 answers: the Aptitude score on the dashboard.
 SELECT count(*)::int AS answered, (count(*) FILTER (WHERE is_correct))::int AS correct
-FROM (SELECT is_correct FROM apt_practice_answers WHERE user_id = $1 ORDER BY created_at DESC LIMIT 100) x;
+FROM (SELECT a.is_correct FROM apt_practice_answers a
+      JOIN apt_questions q ON q.id = a.question_id JOIN apt_topics t ON t.id = q.topic_id
+      JOIN apt_subjects s ON s.id = t.subject_id
+      WHERE a.user_id = $1 AND s.module = $2 ORDER BY a.created_at DESC LIMIT 100) x;
 
 -- name: AptWeakTopics :many
 SELECT t.slug, t.name, st.answered, st.correct
-FROM apt_user_topic_stats st JOIN apt_topics t ON t.id = st.topic_id
-WHERE st.user_id = $1 AND st.answered >= 5 AND st.correct * 100 < st.answered * 60
+FROM apt_user_topic_stats st JOIN apt_topics t ON t.id = st.topic_id JOIN apt_subjects s ON s.id = t.subject_id
+WHERE st.user_id = $1 AND s.module = $2 AND st.answered >= 5 AND st.correct * 100 < st.answered * 60
 ORDER BY (st.correct::float / st.answered) ASC
 LIMIT 3;
 
@@ -79,4 +83,7 @@ ON CONFLICT (user_id, activity_date) DO UPDATE SET mcqs_answered = daily_activit
 -- name: AptAccuracyAsOf :one
 -- Accuracy over the user's last 100 answers given before a moment: one point on the readiness trend.
 SELECT count(*)::int AS answered, (count(*) FILTER (WHERE is_correct))::int AS correct
-FROM (SELECT is_correct FROM apt_practice_answers WHERE user_id = $1 AND created_at < $2 ORDER BY created_at DESC LIMIT 100) x;
+FROM (SELECT a.is_correct FROM apt_practice_answers a
+      JOIN apt_questions q ON q.id = a.question_id JOIN apt_topics t ON t.id = q.topic_id
+      JOIN apt_subjects s ON s.id = t.subject_id
+      WHERE a.user_id = $1 AND a.created_at < $2 AND s.module = $3 ORDER BY a.created_at DESC LIMIT 100) x;

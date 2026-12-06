@@ -1,8 +1,11 @@
-// Command seed-aptitude imports Aptitude content into Postgres.
+// Command seed-aptitude imports the content of one practice-and-exam module (Aptitude, Core CS) into Postgres.
 //
-//	content/aptitude/taxonomy.yaml        subjects and topics
-//	content/aptitude/exams.yaml           ready-made exam templates
-//	content/aptitude/questions/*.jsonl    one question per line
+//	<dir>/taxonomy.yaml        the module name, subjects and topics (with optional concept notes)
+//	<dir>/exams.yaml           ready-made exam templates
+//	<dir>/questions/*.jsonl    one question per line
+//
+// Each directory declares its module in taxonomy.yaml. Retiring missing questions and deactivating templates
+// only touches that module, so seeding one directory never removes another's content.
 //
 // Nothing is written unless every line validates, and the write is one transaction.
 // Questions missing from the files are retired, not deleted, so past exams keep working.
@@ -29,13 +32,18 @@ import (
 )
 
 type taxonomy struct {
+	Module   string `yaml:"module"`
 	Subjects []struct {
 		Slug   string `yaml:"slug"`
 		Name   string `yaml:"name"`
 		Live   bool   `yaml:"live"`
 		Topics []struct {
-			Slug string `yaml:"slug"`
-			Name string `yaml:"name"`
+			Slug        string `yaml:"slug"`
+			Name        string `yaml:"name"`
+			Note        string `yaml:"note"`
+			NoteSource  string `yaml:"note_source"`
+			NoteURL     string `yaml:"note_url"`
+			NoteLicense string `yaml:"note_license"`
 		} `yaml:"topics"`
 	} `yaml:"subjects"`
 }
@@ -65,12 +73,18 @@ func main() {
 
 	var tax taxonomy
 	mustYAML(filepath.Join(*dir, "taxonomy.yaml"), &tax)
+	if tax.Module != "aptitude" && tax.Module != "corecs" {
+		log.Fatalf("taxonomy.yaml: module must be aptitude or corecs, got %q", tax.Module)
+	}
 	var ex examsFile
 	mustYAML(filepath.Join(*dir, "exams.yaml"), &ex)
 	topics := map[string]bool{}
 	for _, s := range tax.Subjects {
 		for _, t := range s.Topics {
 			topics[t.Slug] = true
+			if t.Note != "" && (t.NoteSource == "" || t.NoteURL == "" || t.NoteLicense == "") {
+				log.Fatalf("topic %s: a note needs note_source, note_url and note_license", t.Slug)
+			}
 		}
 	}
 	for _, t := range ex.Templates {
@@ -148,12 +162,12 @@ func main() {
 
 	ids := map[string]string{}
 	for si, s := range tax.Subjects {
-		sid, err := q.AptUpsertSubject(ctx, gen.AptUpsertSubjectParams{Slug: s.Slug, Name: s.Name, OrderIndex: int32(si + 1), IsLive: s.Live})
+		sid, err := q.AptUpsertSubject(ctx, gen.AptUpsertSubjectParams{Slug: s.Slug, Name: s.Name, OrderIndex: int32(si + 1), IsLive: s.Live, Module: tax.Module})
 		if err != nil {
 			log.Fatal(err)
 		}
 		for ti, t := range s.Topics {
-			tid, err := q.AptUpsertTopic(ctx, gen.AptUpsertTopicParams{SubjectID: sid, Slug: t.Slug, Name: t.Name, OrderIndex: int32(ti + 1)})
+			tid, err := q.AptUpsertTopic(ctx, gen.AptUpsertTopicParams{SubjectID: sid, Slug: t.Slug, Name: t.Name, OrderIndex: int32(ti + 1), Note: t.Note, NoteSource: t.NoteSource, NoteUrl: t.NoteURL, NoteLicense: t.NoteLicense})
 			if err != nil {
 				log.Fatal(err)
 			}
@@ -170,7 +184,7 @@ func main() {
 	for k := range keys {
 		allKeys = append(allKeys, k)
 	}
-	retired, err := q.AptRetireMissingQuestions(ctx, allKeys)
+	retired, err := q.AptRetireMissingQuestions(ctx, gen.AptRetireMissingQuestionsParams{Column1: allKeys, Module: tax.Module})
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -179,12 +193,12 @@ func main() {
 		slugs = append(slugs, t.Slug)
 		if err := q.AptUpsertExamTemplate(ctx, gen.AptUpsertExamTemplateParams{
 			Slug: t.Slug, Name: t.Name, Description: t.Desc, TopicSlugs: nonNil(t.Topics), QuestionCount: t.Count,
-			DurationSeconds: t.Minutes * 60, MarksCorrect: ex.Marks.Correct, MarksWrong: ex.Marks.Wrong, OrderIndex: int32(i + 1),
+			DurationSeconds: t.Minutes * 60, MarksCorrect: ex.Marks.Correct, MarksWrong: ex.Marks.Wrong, OrderIndex: int32(i + 1), Module: tax.Module,
 		}); err != nil {
 			log.Fatal(err)
 		}
 	}
-	if err := q.AptDeactivateOtherTemplates(ctx, slugs); err != nil {
+	if err := q.AptDeactivateOtherTemplates(ctx, gen.AptDeactivateOtherTemplatesParams{Column1: slugs, Module: tax.Module}); err != nil {
 		log.Fatal(err)
 	}
 	if err := tx.Commit(ctx); err != nil {

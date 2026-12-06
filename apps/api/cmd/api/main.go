@@ -46,9 +46,16 @@ func main() {
 	authH := auth.NewHandlers(q)
 	dsaH := &dsa.Handlers{Pool: pool, Q: q, Runner: runner}
 	dashH := &dashboard.Handlers{Q: q}
-	aptH := &aptitude.Handlers{Pool: pool, Q: q}
-	examH := &exam.Handlers{Pool: pool, Q: q}
-	go examH.RunSweeper(ctx)
+	// One practice and exam engine serves several modules; each gets its own handlers and routes.
+	modules := []struct {
+		prefix string
+		apt    *aptitude.Handlers
+		exam   *exam.Handlers
+	}{
+		{"/aptitude", &aptitude.Handlers{Pool: pool, Q: q, Module: "aptitude"}, &exam.Handlers{Pool: pool, Q: q, Module: "aptitude"}},
+		{"/core-cs", &aptitude.Handlers{Pool: pool, Q: q, Module: "corecs"}, &exam.Handlers{Pool: pool, Q: q, Module: "corecs"}},
+	}
+	go modules[0].exam.RunSweeper(ctx) // expiry is module independent
 
 	if os.Getenv("GIN_MODE") == "" {
 		gin.SetMode(gin.ReleaseMode)
@@ -86,16 +93,21 @@ func main() {
 
 	// Aptitude. Answers are cheap writes, but each one still costs a transaction, so they get a budget too.
 	answerLimit := httpx.PerUser(httpx.NewLimiter(120, time.Minute), "You are answering very fast. Slow down a little.")
-	api.GET("/aptitude", aptH.Overview)
-	api.GET("/aptitude/topics/:slug/next", aptH.NextQuestion)
-	api.POST("/aptitude/questions/:id/answer", answerLimit, aptH.Answer)
-	api.POST("/aptitude/questions/:id/report", httpx.PerUser(httpx.NewLimiter(20, time.Hour), "Too many reports. Thank you, we will look at them."), aptH.Report)
-	api.GET("/aptitude/exams", examH.List)
-	api.POST("/aptitude/exams", httpx.PerUser(httpx.NewLimiter(10, time.Minute), "Too many exams started. Wait a moment."), examH.Start)
-	api.GET("/aptitude/exams/:id", examH.Get)
-	api.PUT("/aptitude/exams/:id/answers/:qid", answerLimit, examH.SaveAnswer)
-	api.POST("/aptitude/exams/:id/submit", examH.Submit)
-	api.GET("/aptitude/exams/:id/result", examH.Result)
+	startLimit := httpx.PerUser(httpx.NewLimiter(10, time.Minute), "Too many exams started. Wait a moment.")
+	reportLimit := httpx.PerUser(httpx.NewLimiter(20, time.Hour), "Too many reports. Thank you, we will look at them.")
+	for _, m := range modules {
+		p := m.prefix
+		api.GET(p, m.apt.Overview)
+		api.GET(p+"/topics/:slug/next", m.apt.NextQuestion)
+		api.POST(p+"/questions/:id/answer", answerLimit, m.apt.Answer)
+		api.POST(p+"/questions/:id/report", reportLimit, m.apt.Report)
+		api.GET(p+"/exams", m.exam.List)
+		api.POST(p+"/exams", startLimit, m.exam.Start)
+		api.GET(p+"/exams/:id", m.exam.Get)
+		api.PUT(p+"/exams/:id/answers/:qid", answerLimit, m.exam.SaveAnswer)
+		api.POST(p+"/exams/:id/submit", m.exam.Submit)
+		api.GET(p+"/exams/:id/result", m.exam.Result)
+	}
 
 	srv := &http.Server{Addr: cfg.Addr, Handler: r, ReadHeaderTimeout: 5 * time.Second}
 	go func() {

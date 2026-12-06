@@ -40,6 +40,7 @@ type AptExamAttempt struct {
 	CorrectCount    int32           `json:"correct_count"`
 	WrongCount      int32           `json:"wrong_count"`
 	SkippedCount    int32           `json:"skipped_count"`
+	Module          string          `json:"module"`
 }
 
 type AptExamTemplate struct {
@@ -54,6 +55,7 @@ type AptExamTemplate struct {
 	MarksWrong      float64   `json:"marks_wrong"`
 	OrderIndex      int32     `json:"order_index"`
 	IsActive        bool      `json:"is_active"`
+	Module          string    `json:"module"`
 }
 
 type AptPracticeAnswer struct {
@@ -100,14 +102,19 @@ type AptSubject struct {
 	Name       string    `json:"name"`
 	OrderIndex int32     `json:"order_index"`
 	IsLive     bool      `json:"is_live"`
+	Module     string    `json:"module"`
 }
 
 type AptTopic struct {
-	ID         uuid.UUID `json:"id"`
-	SubjectID  uuid.UUID `json:"subject_id"`
-	Slug       string    `json:"slug"`
-	Name       string    `json:"name"`
-	OrderIndex int32     `json:"order_index"`
+	ID          uuid.UUID `json:"id"`
+	SubjectID   uuid.UUID `json:"subject_id"`
+	Slug        string    `json:"slug"`
+	Name        string    `json:"name"`
+	OrderIndex  int32     `json:"order_index"`
+	Note        string    `json:"note"`
+	NoteSource  string    `json:"note_source"`
+	NoteUrl     string    `json:"note_url"`
+	NoteLicense string    `json:"note_license"`
 }
 
 type AptUserTopicStat struct {

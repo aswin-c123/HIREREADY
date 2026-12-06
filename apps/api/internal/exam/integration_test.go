@@ -80,6 +80,9 @@ func setup(t *testing.T) *env {
 			t.Fatal(err)
 		}
 	}
+	if _, err := pool.Exec(ctx, `DELETE FROM apt_subjects WHERE module <> 'aptitude'`); err != nil {
+		t.Fatal(err)
+	}
 	var subj uuid.UUID
 	_ = pool.QueryRow(ctx, `SELECT id FROM apt_subjects WHERE slug='quantitative'`).Scan(&subj)
 	var topic uuid.UUID
@@ -95,6 +98,22 @@ func setup(t *testing.T) *env {
 	if _, err := pool.Exec(ctx, `INSERT INTO apt_exam_templates (slug, name, question_count, duration_seconds, marks_correct, marks_wrong) VALUES ('mini','Mini',8,600,1,0.25)`); err != nil {
 		t.Fatal(err)
 	}
+	// A second module sharing the same tables: its content must never leak into Aptitude, or the reverse.
+	var csSubj, csTopic uuid.UUID
+	if err := pool.QueryRow(ctx, `INSERT INTO apt_subjects (slug, name, is_live, module) VALUES ('operating-systems','Operating systems',true,'corecs') RETURNING id`).Scan(&csSubj); err != nil {
+		t.Fatal(err)
+	}
+	_ = pool.QueryRow(ctx, `INSERT INTO apt_topics (subject_id, slug, name) VALUES ($1,'os-processes','Processes') RETURNING id`, csSubj).Scan(&csTopic)
+	for i := 0; i < 6; i++ {
+		opts, _ := json.Marshal([]string{"w", "x", "y", "z"})
+		if _, err := pool.Exec(ctx, `INSERT INTO apt_questions (key, topic_id, stem, options, correct_index, source, license)
+			VALUES ($1,$2,$3,$4,0,'test','test')`, fmt.Sprintf("cs-%02d", i), csTopic, fmt.Sprintf("Core CS question %d?", i), opts); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO apt_exam_templates (slug, name, question_count, duration_seconds, marks_correct, marks_wrong, module) VALUES ('cs-mini','CS mini',5,600,1,0.25,'corecs')`); err != nil {
+		t.Fatal(err)
+	}
 
 	q := gen.New(pool)
 	e := &env{t: t, pool: pool}
@@ -108,8 +127,15 @@ func setup(t *testing.T) *env {
 			httpx.SetUser(c, e.uid)
 		}
 	})
-	ah := &aptitude.Handlers{Pool: pool, Q: q}
-	eh := &exam.Handlers{Pool: pool, Q: q}
+	ah := &aptitude.Handlers{Pool: pool, Q: q, Module: "aptitude"}
+	eh := &exam.Handlers{Pool: pool, Q: q, Module: "aptitude"}
+	cah := &aptitude.Handlers{Pool: pool, Q: q, Module: "corecs"}
+	ceh := &exam.Handlers{Pool: pool, Q: q, Module: "corecs"}
+	e.r.GET("/core-cs", cah.Overview)
+	e.r.GET("/core-cs/topics/:slug/next", cah.NextQuestion)
+	e.r.GET("/core-cs/exams", ceh.List)
+	e.r.POST("/core-cs/exams", ceh.Start)
+	e.r.GET("/core-cs/exams/:id", ceh.Get)
 	e.r.GET("/aptitude", ah.Overview)
 	e.r.GET("/aptitude/topics/:slug/next", ah.NextQuestion)
 	e.r.POST("/aptitude/questions/:id/answer", ah.Answer)
@@ -318,5 +344,79 @@ func TestExamNeedsEnoughQuestions(t *testing.T) {
 	}
 	if code, _ := e.call("POST", "/aptitude/exams", map[string]any{"custom": map[string]any{"topics": []string{"percentages"}, "count": 6, "minutes": 10}}); code != 201 {
 		t.Fatalf("custom exam: %d", code)
+	}
+}
+
+func TestModulesAreIsolated(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+
+	// Each module lists only its own topics and templates.
+	_, apt := e.call("GET", "/aptitude", nil)
+	for _, tp := range apt["topics"].([]any) {
+		if tp.(map[string]any)["slug"] == "os-processes" {
+			t.Fatal("Aptitude overview lists a Core CS topic")
+		}
+	}
+	_, cs := e.call("GET", "/core-cs", nil)
+	topics := cs["topics"].([]any)
+	if len(topics) != 1 || topics[0].(map[string]any)["slug"] != "os-processes" {
+		t.Fatalf("Core CS topics: %v", topics)
+	}
+	if code, _ := e.call("GET", "/aptitude/topics/os-processes/next", nil); code != 404 {
+		t.Fatalf("a Core CS topic must not open under Aptitude, got %d", code)
+	}
+	if code, _ := e.call("GET", "/core-cs/topics/percentages/next", nil); code != 404 {
+		t.Fatalf("an Aptitude topic must not open under Core CS, got %d", code)
+	}
+
+	// An answer in one module never moves the other module's score.
+	_, q := e.call("GET", "/core-cs/topics/os-processes/next", nil)
+	if code, _ := e.call("POST", "/aptitude/questions/"+q["id"].(string)+"/answer", map[string]any{"chosen": 0, "time_ms": 1000}); code != 200 {
+		t.Fatalf("answer: %d", code)
+	}
+	_, apt = e.call("GET", "/aptitude", nil)
+	if apt["score"].(map[string]any)["answered"].(float64) != 0 {
+		t.Fatal("a Core CS answer counted toward the Aptitude score")
+	}
+	_, cs = e.call("GET", "/core-cs", nil)
+	if cs["score"].(map[string]any)["answered"].(float64) != 1 {
+		t.Fatal("the Core CS score did not count its own answer")
+	}
+
+	// An exam only draws from its own module, and a custom exam with no topics does too.
+	code, out := e.call("POST", "/core-cs/exams", map[string]any{"custom": map[string]any{"count": 6, "minutes": 10}})
+	if code != 201 {
+		t.Fatalf("core cs custom exam: %d %v", code, out)
+	}
+	var n int
+	_ = e.pool.QueryRow(ctx, `SELECT count(*) FROM apt_exam_attempts a, unnest(a.question_ids) u(qid)
+		JOIN apt_questions q ON q.id = u.qid JOIN apt_topics t ON t.id = q.topic_id JOIN apt_subjects s ON s.id = t.subject_id
+		WHERE a.id = $1 AND s.module = 'corecs'`, out["id"]).Scan(&n)
+	if n != 6 {
+		t.Fatalf("exam drew %d Core CS questions, want 6", n)
+	}
+	// Aptitude has 12 questions but a Core CS exam of 8 must not borrow them.
+	_ = e.pool.QueryRow(ctx, "UPDATE apt_exam_attempts SET status='expired' WHERE id=$1 RETURNING 1", out["id"]).Scan(&n)
+	if code, _ := e.call("POST", "/core-cs/exams", map[string]any{"custom": map[string]any{"count": 8, "minutes": 10}}); code != 422 {
+		t.Fatalf("Core CS must not borrow Aptitude questions, got %d", code)
+	}
+	if code, _ := e.call("POST", "/core-cs/exams", map[string]any{"template": "mini"}); code != 404 {
+		t.Fatalf("an Aptitude template must not start under Core CS, got %d", code)
+	}
+
+	// Retiring "missing" questions for one module leaves the other alone.
+	q2 := gen.New(e.pool)
+	if _, err := q2.AptRetireMissingQuestions(ctx, gen.AptRetireMissingQuestionsParams{Column1: []string{}, Module: "corecs"}); err != nil {
+		t.Fatal(err)
+	}
+	var active int
+	_ = e.pool.QueryRow(ctx, "SELECT count(*) FROM apt_questions WHERE status='active' AND key LIKE 'q-%'").Scan(&active)
+	if active != 12 {
+		t.Fatalf("seeding Core CS retired Aptitude questions: %d active left", active)
+	}
+	_ = e.pool.QueryRow(ctx, "SELECT count(*) FROM apt_questions WHERE status='active' AND key LIKE 'cs-%'").Scan(&active)
+	if active != 0 {
+		t.Fatalf("Core CS questions were not retired: %d active", active)
 	}
 }

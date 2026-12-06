@@ -1,35 +1,35 @@
 -- name: AptExamTemplates :many
 SELECT id, slug, name, description, topic_slugs, question_count, duration_seconds, marks_correct, marks_wrong
-FROM apt_exam_templates WHERE is_active ORDER BY order_index;
+FROM apt_exam_templates WHERE is_active AND module = $1 ORDER BY order_index;
 
 -- name: AptExamTemplateBySlug :one
 SELECT id, slug, name, description, topic_slugs, question_count, duration_seconds, marks_correct, marks_wrong
-FROM apt_exam_templates WHERE slug = $1 AND is_active;
+FROM apt_exam_templates WHERE slug = $1 AND is_active AND module = $2;
 
 -- name: AptPickExamQuestions :many
--- Random active questions from the given topics (empty list = every live subject).
+-- Random active questions from the given topics (empty list = every live subject of the module).
 SELECT q.id FROM apt_questions q
 JOIN apt_topics t ON t.id = q.topic_id
 JOIN apt_subjects s ON s.id = t.subject_id
-WHERE q.status = 'active' AND s.is_live
+WHERE q.status = 'active' AND s.is_live AND s.module = $3
   AND (cardinality($1::text[]) = 0 OR t.slug = ANY($1::text[]))
 ORDER BY random()
 LIMIT $2;
 
 -- name: AptCreateExamAttempt :one
 INSERT INTO apt_exam_attempts (user_id, template_id, title, question_ids, option_orders, duration_seconds,
-                               marks_correct, marks_wrong, deadline_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now() + ($6::int * interval '1 second'))
+                               marks_correct, marks_wrong, deadline_at, module)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now() + ($6::int * interval '1 second'), $9)
 RETURNING id, started_at, deadline_at;
 
 -- name: AptExamAttempt :one
-SELECT id, user_id, template_id, title, status, question_ids, option_orders, duration_seconds,
+SELECT id, user_id, template_id, module, title, status, question_ids, option_orders, duration_seconds,
        marks_correct, marks_wrong, started_at, deadline_at, finished_at, score, correct_count, wrong_count,
        skipped_count, now()::timestamptz AS server_now
 FROM apt_exam_attempts WHERE id = $1 AND user_id = $2;
 
 -- name: AptActiveExam :one
-SELECT id FROM apt_exam_attempts WHERE user_id = $1 AND status = 'in_progress';
+SELECT id, module FROM apt_exam_attempts WHERE user_id = $1 AND status = 'in_progress';
 
 -- name: AptExamQuestions :many
 -- Question bodies for an attempt, WITHOUT the answer key.
@@ -71,7 +71,7 @@ SELECT id, user_id, template_id, title, status, question_ids, marks_correct, mar
 
 -- name: AptExamHistory :many
 SELECT id, title, status, started_at, finished_at, score, correct_count, wrong_count, skipped_count, template_id
-FROM apt_exam_attempts WHERE user_id = $1 ORDER BY started_at DESC LIMIT 20;
+FROM apt_exam_attempts WHERE user_id = $1 AND module = $2 ORDER BY started_at DESC LIMIT 20;
 
 -- name: AptExamPercentile :one
 -- Share of other finished attempts of the same template that scored lower. Shown only with 20+ attempts.

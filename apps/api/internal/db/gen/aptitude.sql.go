@@ -15,12 +15,16 @@ import (
 
 const aptAccuracyAsOf = `-- name: AptAccuracyAsOf :one
 SELECT count(*)::int AS answered, (count(*) FILTER (WHERE is_correct))::int AS correct
-FROM (SELECT is_correct FROM apt_practice_answers WHERE user_id = $1 AND created_at < $2 ORDER BY created_at DESC LIMIT 100) x
+FROM (SELECT a.is_correct FROM apt_practice_answers a
+      JOIN apt_questions q ON q.id = a.question_id JOIN apt_topics t ON t.id = q.topic_id
+      JOIN apt_subjects s ON s.id = t.subject_id
+      WHERE a.user_id = $1 AND a.created_at < $2 AND s.module = $3 ORDER BY a.created_at DESC LIMIT 100) x
 `
 
 type AptAccuracyAsOfParams struct {
 	UserID    uuid.UUID `json:"user_id"`
 	CreatedAt time.Time `json:"created_at"`
+	Module    string    `json:"module"`
 }
 
 type AptAccuracyAsOfRow struct {
@@ -30,7 +34,7 @@ type AptAccuracyAsOfRow struct {
 
 // Accuracy over the user's last 100 answers given before a moment: one point on the readiness trend.
 func (q *Queries) AptAccuracyAsOf(ctx context.Context, arg AptAccuracyAsOfParams) (AptAccuracyAsOfRow, error) {
-	row := q.db.QueryRow(ctx, aptAccuracyAsOf, arg.UserID, arg.CreatedAt)
+	row := q.db.QueryRow(ctx, aptAccuracyAsOf, arg.UserID, arg.CreatedAt, arg.Module)
 	var i AptAccuracyAsOfRow
 	err := row.Scan(&i.Answered, &i.Correct)
 	return i, err
@@ -218,8 +222,16 @@ func (q *Queries) AptQuestionByID(ctx context.Context, id uuid.UUID) (AptQuestio
 
 const aptRecentAccuracy = `-- name: AptRecentAccuracy :one
 SELECT count(*)::int AS answered, (count(*) FILTER (WHERE is_correct))::int AS correct
-FROM (SELECT is_correct FROM apt_practice_answers WHERE user_id = $1 ORDER BY created_at DESC LIMIT 100) x
+FROM (SELECT a.is_correct FROM apt_practice_answers a
+      JOIN apt_questions q ON q.id = a.question_id JOIN apt_topics t ON t.id = q.topic_id
+      JOIN apt_subjects s ON s.id = t.subject_id
+      WHERE a.user_id = $1 AND s.module = $2 ORDER BY a.created_at DESC LIMIT 100) x
 `
+
+type AptRecentAccuracyParams struct {
+	UserID uuid.UUID `json:"user_id"`
+	Module string    `json:"module"`
+}
 
 type AptRecentAccuracyRow struct {
 	Answered int32 `json:"answered"`
@@ -227,26 +239,34 @@ type AptRecentAccuracyRow struct {
 }
 
 // Accuracy over the user's last 100 answers: the Aptitude score on the dashboard.
-func (q *Queries) AptRecentAccuracy(ctx context.Context, userID uuid.UUID) (AptRecentAccuracyRow, error) {
-	row := q.db.QueryRow(ctx, aptRecentAccuracy, userID)
+func (q *Queries) AptRecentAccuracy(ctx context.Context, arg AptRecentAccuracyParams) (AptRecentAccuracyRow, error) {
+	row := q.db.QueryRow(ctx, aptRecentAccuracy, arg.UserID, arg.Module)
 	var i AptRecentAccuracyRow
 	err := row.Scan(&i.Answered, &i.Correct)
 	return i, err
 }
 
 const aptSubjects = `-- name: AptSubjects :many
-SELECT id, slug, name, order_index, is_live FROM apt_subjects ORDER BY order_index
+SELECT id, slug, name, order_index, is_live FROM apt_subjects WHERE module = $1 ORDER BY order_index
 `
 
-func (q *Queries) AptSubjects(ctx context.Context) ([]AptSubject, error) {
-	rows, err := q.db.Query(ctx, aptSubjects)
+type AptSubjectsRow struct {
+	ID         uuid.UUID `json:"id"`
+	Slug       string    `json:"slug"`
+	Name       string    `json:"name"`
+	OrderIndex int32     `json:"order_index"`
+	IsLive     bool      `json:"is_live"`
+}
+
+func (q *Queries) AptSubjects(ctx context.Context, module string) ([]AptSubjectsRow, error) {
+	rows, err := q.db.Query(ctx, aptSubjects, module)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []AptSubject{}
+	items := []AptSubjectsRow{}
 	for rows.Next() {
-		var i AptSubject
+		var i AptSubjectsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.Slug,
@@ -265,45 +285,68 @@ func (q *Queries) AptSubjects(ctx context.Context) ([]AptSubject, error) {
 }
 
 const aptTopicBySlug = `-- name: AptTopicBySlug :one
-SELECT t.id, t.slug, t.name, s.is_live
+SELECT t.id, t.slug, t.name, t.note, t.note_source, t.note_url, t.note_license, s.is_live
 FROM apt_topics t JOIN apt_subjects s ON s.id = t.subject_id
-WHERE t.slug = $1
+WHERE t.slug = $1 AND s.module = $2
 `
 
-type AptTopicBySlugRow struct {
-	ID     uuid.UUID `json:"id"`
-	Slug   string    `json:"slug"`
-	Name   string    `json:"name"`
-	IsLive bool      `json:"is_live"`
+type AptTopicBySlugParams struct {
+	Slug   string `json:"slug"`
+	Module string `json:"module"`
 }
 
-func (q *Queries) AptTopicBySlug(ctx context.Context, slug string) (AptTopicBySlugRow, error) {
-	row := q.db.QueryRow(ctx, aptTopicBySlug, slug)
+type AptTopicBySlugRow struct {
+	ID          uuid.UUID `json:"id"`
+	Slug        string    `json:"slug"`
+	Name        string    `json:"name"`
+	Note        string    `json:"note"`
+	NoteSource  string    `json:"note_source"`
+	NoteUrl     string    `json:"note_url"`
+	NoteLicense string    `json:"note_license"`
+	IsLive      bool      `json:"is_live"`
+}
+
+func (q *Queries) AptTopicBySlug(ctx context.Context, arg AptTopicBySlugParams) (AptTopicBySlugRow, error) {
+	row := q.db.QueryRow(ctx, aptTopicBySlug, arg.Slug, arg.Module)
 	var i AptTopicBySlugRow
 	err := row.Scan(
 		&i.ID,
 		&i.Slug,
 		&i.Name,
+		&i.Note,
+		&i.NoteSource,
+		&i.NoteUrl,
+		&i.NoteLicense,
 		&i.IsLive,
 	)
 	return i, err
 }
 
 const aptTopicsWithStats = `-- name: AptTopicsWithStats :many
-SELECT t.id, t.slug, t.name, s.slug AS subject_slug,
+SELECT t.id, t.slug, t.name, t.note, t.note_source, t.note_url, t.note_license, s.slug AS subject_slug,
        (SELECT count(*) FROM apt_questions q WHERE q.topic_id = t.id AND q.status = 'active')::int AS question_count,
        COALESCE(st.answered, 0)::int AS answered,
        COALESCE(st.correct, 0)::int AS correct
 FROM apt_topics t
 JOIN apt_subjects s ON s.id = t.subject_id
 LEFT JOIN apt_user_topic_stats st ON st.topic_id = t.id AND st.user_id = $1
+WHERE s.module = $2
 ORDER BY s.order_index, t.order_index
 `
+
+type AptTopicsWithStatsParams struct {
+	UserID uuid.UUID `json:"user_id"`
+	Module string    `json:"module"`
+}
 
 type AptTopicsWithStatsRow struct {
 	ID            uuid.UUID `json:"id"`
 	Slug          string    `json:"slug"`
 	Name          string    `json:"name"`
+	Note          string    `json:"note"`
+	NoteSource    string    `json:"note_source"`
+	NoteUrl       string    `json:"note_url"`
+	NoteLicense   string    `json:"note_license"`
 	SubjectSlug   string    `json:"subject_slug"`
 	QuestionCount int32     `json:"question_count"`
 	Answered      int32     `json:"answered"`
@@ -311,8 +354,8 @@ type AptTopicsWithStatsRow struct {
 }
 
 // Active question count per topic plus this user's practice stats.
-func (q *Queries) AptTopicsWithStats(ctx context.Context, userID uuid.UUID) ([]AptTopicsWithStatsRow, error) {
-	rows, err := q.db.Query(ctx, aptTopicsWithStats, userID)
+func (q *Queries) AptTopicsWithStats(ctx context.Context, arg AptTopicsWithStatsParams) ([]AptTopicsWithStatsRow, error) {
+	rows, err := q.db.Query(ctx, aptTopicsWithStats, arg.UserID, arg.Module)
 	if err != nil {
 		return nil, err
 	}
@@ -324,6 +367,10 @@ func (q *Queries) AptTopicsWithStats(ctx context.Context, userID uuid.UUID) ([]A
 			&i.ID,
 			&i.Slug,
 			&i.Name,
+			&i.Note,
+			&i.NoteSource,
+			&i.NoteUrl,
+			&i.NoteLicense,
 			&i.SubjectSlug,
 			&i.QuestionCount,
 			&i.Answered,
@@ -341,11 +388,16 @@ func (q *Queries) AptTopicsWithStats(ctx context.Context, userID uuid.UUID) ([]A
 
 const aptWeakTopics = `-- name: AptWeakTopics :many
 SELECT t.slug, t.name, st.answered, st.correct
-FROM apt_user_topic_stats st JOIN apt_topics t ON t.id = st.topic_id
-WHERE st.user_id = $1 AND st.answered >= 5 AND st.correct * 100 < st.answered * 60
+FROM apt_user_topic_stats st JOIN apt_topics t ON t.id = st.topic_id JOIN apt_subjects s ON s.id = t.subject_id
+WHERE st.user_id = $1 AND s.module = $2 AND st.answered >= 5 AND st.correct * 100 < st.answered * 60
 ORDER BY (st.correct::float / st.answered) ASC
 LIMIT 3
 `
+
+type AptWeakTopicsParams struct {
+	UserID uuid.UUID `json:"user_id"`
+	Module string    `json:"module"`
+}
 
 type AptWeakTopicsRow struct {
 	Slug     string `json:"slug"`
@@ -354,8 +406,8 @@ type AptWeakTopicsRow struct {
 	Correct  int32  `json:"correct"`
 }
 
-func (q *Queries) AptWeakTopics(ctx context.Context, userID uuid.UUID) ([]AptWeakTopicsRow, error) {
-	rows, err := q.db.Query(ctx, aptWeakTopics, userID)
+func (q *Queries) AptWeakTopics(ctx context.Context, arg AptWeakTopicsParams) ([]AptWeakTopicsRow, error) {
+	rows, err := q.db.Query(ctx, aptWeakTopics, arg.UserID, arg.Module)
 	if err != nil {
 		return nil, err
 	}

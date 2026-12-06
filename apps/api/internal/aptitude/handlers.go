@@ -23,6 +23,8 @@ import (
 type Handlers struct {
 	Pool *pgxpool.Pool
 	Q    *gen.Queries
+	// Module picks which module's subjects, topics and stats these handlers serve.
+	Module string
 }
 
 type Option struct {
@@ -43,6 +45,14 @@ func ShuffledOptions(raw json.RawMessage, rng *rand.Rand) ([]Option, error) {
 	return out, nil
 }
 
+// noteDTO is a topic's concept note with its source, or nil when the topic has none.
+func noteDTO(text, source, url, license string) gin.H {
+	if text == "" {
+		return nil
+	}
+	return gin.H{"text": text, "source": source, "url": url, "license": license}
+}
+
 type topicDTO struct {
 	Slug          string `json:"slug"`
 	Name          string `json:"name"`
@@ -55,19 +65,19 @@ type topicDTO struct {
 // Overview feeds the Aptitude home screen.
 func (h *Handlers) Overview(c *gin.Context) {
 	uid := httpx.UserID(c)
-	subjects, err := h.Q.AptSubjects(c)
+	subjects, err := h.Q.AptSubjects(c, h.Module)
 	if err != nil {
 		httpx.Fail(c, 500, "internal", "Could not load Aptitude")
 		return
 	}
-	topics, err := h.Q.AptTopicsWithStats(c, uid)
+	topics, err := h.Q.AptTopicsWithStats(c, gen.AptTopicsWithStatsParams{UserID: uid, Module: h.Module})
 	if err != nil {
 		httpx.Fail(c, 500, "internal", "Could not load Aptitude")
 		return
 	}
-	acc, _ := h.Q.AptRecentAccuracy(c, uid)
-	weak, _ := h.Q.AptWeakTopics(c, uid)
-	hist, _ := h.Q.AptExamHistory(c, uid)
+	acc, _ := h.Q.AptRecentAccuracy(c, gen.AptRecentAccuracyParams{UserID: uid, Module: h.Module})
+	weak, _ := h.Q.AptWeakTopics(c, gen.AptWeakTopicsParams{UserID: uid, Module: h.Module})
+	hist, _ := h.Q.AptExamHistory(c, gen.AptExamHistoryParams{UserID: uid, Module: h.Module})
 
 	type subj struct {
 		Slug   string `json:"slug"`
@@ -121,7 +131,7 @@ func (h *Handlers) Overview(c *gin.Context) {
 // NextQuestion serves one question for a topic, options shuffled, without the answer.
 func (h *Handlers) NextQuestion(c *gin.Context) {
 	uid := httpx.UserID(c)
-	t, err := h.Q.AptTopicBySlug(c, c.Param("slug"))
+	t, err := h.Q.AptTopicBySlug(c, gen.AptTopicBySlugParams{Slug: c.Param("slug"), Module: h.Module})
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !t.IsLive) {
 		httpx.Fail(c, 404, "not_found", "That topic is not available yet")
 		return
@@ -146,7 +156,7 @@ func (h *Handlers) NextQuestion(c *gin.Context) {
 		return
 	}
 	c.JSON(200, gin.H{"id": q.ID, "stem": q.Stem, "difficulty": q.Difficulty, "options": opts,
-		"topic": gin.H{"slug": t.Slug, "name": t.Name}})
+		"topic": gin.H{"slug": t.Slug, "name": t.Name, "note": noteDTO(t.Note, t.NoteSource, t.NoteUrl, t.NoteLicense)}})
 }
 
 type answerReq struct {

@@ -23,6 +23,9 @@ import (
 type Handlers struct {
 	Pool *pgxpool.Pool
 	Q    *gen.Queries
+	// Module is the module whose exams List and Start serve ("aptitude", "corecs").
+	// Get, SaveAnswer, Submit and Result work on any attempt the user owns.
+	Module string
 }
 
 type option struct {
@@ -33,19 +36,20 @@ type option struct {
 // List returns the ready-made exams, the running exam (if any) and the user's history.
 func (h *Handlers) List(c *gin.Context) {
 	uid := httpx.UserID(c)
-	tpls, err := h.Q.AptExamTemplates(c)
+	tpls, err := h.Q.AptExamTemplates(c, h.Module)
 	if err != nil {
 		httpx.Fail(c, 500, "internal", "Could not load exams")
 		return
 	}
-	hist, err := h.Q.AptExamHistory(c, uid)
+	hist, err := h.Q.AptExamHistory(c, gen.AptExamHistoryParams{UserID: uid, Module: h.Module})
 	if err != nil {
 		httpx.Fail(c, 500, "internal", "Could not load exams")
 		return
 	}
 	var active *uuid.UUID
-	if id, err := h.Q.AptActiveExam(c, uid); err == nil {
-		active = &id
+	activeModule := ""
+	if a, err := h.Q.AptActiveExam(c, uid); err == nil {
+		active, activeModule = &a.ID, a.Module
 	}
 	type tplDTO struct {
 		Slug    string   `json:"slug"`
@@ -76,7 +80,7 @@ func (h *Handlers) List(c *gin.Context) {
 	for _, e := range hist {
 		hs = append(hs, histDTO{e.ID, e.Title, e.Status, e.StartedAt, e.FinishedAt, e.Score, e.CorrectCount, e.WrongCount, e.SkippedCount})
 	}
-	c.JSON(200, gin.H{"templates": ts, "active": active, "history": hs, "marks": gin.H{"correct": 1, "wrong": 0.25}})
+	c.JSON(200, gin.H{"templates": ts, "active": active, "active_module": activeModule, "history": hs, "marks": gin.H{"correct": 1, "wrong": 0.25}})
 }
 
 type startReq struct {
@@ -110,7 +114,7 @@ func (h *Handlers) Start(c *gin.Context) {
 		rules      = Rules{Correct: 1, Wrong: 0.25}
 	)
 	if r.Template != "" {
-		t, err := h.Q.AptExamTemplateBySlug(c, r.Template)
+		t, err := h.Q.AptExamTemplateBySlug(c, gen.AptExamTemplateBySlugParams{Slug: r.Template, Module: h.Module})
 		if errors.Is(err, pgx.ErrNoRows) {
 			httpx.Fail(c, 404, "not_found", "That exam does not exist")
 			return
@@ -134,7 +138,7 @@ func (h *Handlers) Start(c *gin.Context) {
 		topics = []string{}
 	}
 
-	ids, err := h.Q.AptPickExamQuestions(c, gen.AptPickExamQuestionsParams{Column1: topics, Limit: int32(count)})
+	ids, err := h.Q.AptPickExamQuestions(c, gen.AptPickExamQuestionsParams{Column1: topics, Limit: int32(count), Module: h.Module})
 	if err != nil {
 		httpx.Fail(c, 500, "internal", "Could not start the exam")
 		return
@@ -162,12 +166,12 @@ func (h *Handlers) Start(c *gin.Context) {
 
 	row, err := h.Q.AptCreateExamAttempt(c, gen.AptCreateExamAttemptParams{
 		UserID: uid, TemplateID: templateID, Title: title, QuestionIds: ids, OptionOrders: raw,
-		DurationSeconds: int32(seconds), MarksCorrect: rules.Correct, MarksWrong: rules.Wrong,
+		DurationSeconds: int32(seconds), MarksCorrect: rules.Correct, MarksWrong: rules.Wrong, Module: h.Module,
 	})
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-		id, _ := h.Q.AptActiveExam(c, uid)
-		c.AbortWithStatusJSON(409, gin.H{"error": gin.H{"code": "exam_active", "message": "Finish or submit your running exam first"}, "active": id})
+		a, _ := h.Q.AptActiveExam(c, uid)
+		c.AbortWithStatusJSON(409, gin.H{"error": gin.H{"code": "exam_active", "message": "Finish or submit your running exam first"}, "active": a.ID, "active_module": a.Module})
 		return
 	}
 	if err != nil {

@@ -13,21 +13,34 @@ import (
 )
 
 const aptDeactivateOtherTemplates = `-- name: AptDeactivateOtherTemplates :exec
-UPDATE apt_exam_templates SET is_active = false WHERE slug <> ALL($1::text[])
+UPDATE apt_exam_templates SET is_active = false WHERE module = $2 AND slug <> ALL($1::text[])
 `
 
-func (q *Queries) AptDeactivateOtherTemplates(ctx context.Context, dollar_1 []string) error {
-	_, err := q.db.Exec(ctx, aptDeactivateOtherTemplates, dollar_1)
+type AptDeactivateOtherTemplatesParams struct {
+	Column1 []string `json:"column_1"`
+	Module  string   `json:"module"`
+}
+
+func (q *Queries) AptDeactivateOtherTemplates(ctx context.Context, arg AptDeactivateOtherTemplatesParams) error {
+	_, err := q.db.Exec(ctx, aptDeactivateOtherTemplates, arg.Column1, arg.Module)
 	return err
 }
 
 const aptRetireMissingQuestions = `-- name: AptRetireMissingQuestions :execrows
-UPDATE apt_questions SET status = 'retired', updated_at = now()
-WHERE source <> '' AND status <> 'retired' AND key <> ALL($1::text[])
+UPDATE apt_questions q SET status = 'retired', updated_at = now()
+FROM apt_topics t JOIN apt_subjects s ON s.id = t.subject_id
+WHERE t.id = q.topic_id AND s.module = $2
+  AND q.source <> '' AND q.status <> 'retired' AND q.key <> ALL($1::text[])
 `
 
-func (q *Queries) AptRetireMissingQuestions(ctx context.Context, dollar_1 []string) (int64, error) {
-	result, err := q.db.Exec(ctx, aptRetireMissingQuestions, dollar_1)
+type AptRetireMissingQuestionsParams struct {
+	Column1 []string `json:"column_1"`
+	Module  string   `json:"module"`
+}
+
+// Only touches the module being seeded, so seeding one module never retires another's questions.
+func (q *Queries) AptRetireMissingQuestions(ctx context.Context, arg AptRetireMissingQuestionsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, aptRetireMissingQuestions, arg.Column1, arg.Module)
 	if err != nil {
 		return 0, err
 	}
@@ -35,11 +48,11 @@ func (q *Queries) AptRetireMissingQuestions(ctx context.Context, dollar_1 []stri
 }
 
 const aptUpsertExamTemplate = `-- name: AptUpsertExamTemplate :exec
-INSERT INTO apt_exam_templates (slug, name, description, topic_slugs, question_count, duration_seconds, marks_correct, marks_wrong, order_index, is_active)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, true)
+INSERT INTO apt_exam_templates (slug, name, description, topic_slugs, question_count, duration_seconds, marks_correct, marks_wrong, order_index, is_active, module)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, true, $10)
 ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, description = EXCLUDED.description, topic_slugs = EXCLUDED.topic_slugs,
     question_count = EXCLUDED.question_count, duration_seconds = EXCLUDED.duration_seconds, marks_correct = EXCLUDED.marks_correct,
-    marks_wrong = EXCLUDED.marks_wrong, order_index = EXCLUDED.order_index, is_active = true
+    marks_wrong = EXCLUDED.marks_wrong, order_index = EXCLUDED.order_index, is_active = true, module = EXCLUDED.module
 `
 
 type AptUpsertExamTemplateParams struct {
@@ -52,6 +65,7 @@ type AptUpsertExamTemplateParams struct {
 	MarksCorrect    float64  `json:"marks_correct"`
 	MarksWrong      float64  `json:"marks_wrong"`
 	OrderIndex      int32    `json:"order_index"`
+	Module          string   `json:"module"`
 }
 
 func (q *Queries) AptUpsertExamTemplate(ctx context.Context, arg AptUpsertExamTemplateParams) error {
@@ -65,6 +79,7 @@ func (q *Queries) AptUpsertExamTemplate(ctx context.Context, arg AptUpsertExamTe
 		arg.MarksCorrect,
 		arg.MarksWrong,
 		arg.OrderIndex,
+		arg.Module,
 	)
 	return err
 }
@@ -110,8 +125,8 @@ func (q *Queries) AptUpsertQuestion(ctx context.Context, arg AptUpsertQuestionPa
 }
 
 const aptUpsertSubject = `-- name: AptUpsertSubject :one
-INSERT INTO apt_subjects (slug, name, order_index, is_live) VALUES ($1, $2, $3, $4)
-ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, order_index = EXCLUDED.order_index, is_live = EXCLUDED.is_live
+INSERT INTO apt_subjects (slug, name, order_index, is_live, module) VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, order_index = EXCLUDED.order_index, is_live = EXCLUDED.is_live, module = EXCLUDED.module
 RETURNING id
 `
 
@@ -120,6 +135,7 @@ type AptUpsertSubjectParams struct {
 	Name       string `json:"name"`
 	OrderIndex int32  `json:"order_index"`
 	IsLive     bool   `json:"is_live"`
+	Module     string `json:"module"`
 }
 
 func (q *Queries) AptUpsertSubject(ctx context.Context, arg AptUpsertSubjectParams) (uuid.UUID, error) {
@@ -128,6 +144,7 @@ func (q *Queries) AptUpsertSubject(ctx context.Context, arg AptUpsertSubjectPara
 		arg.Name,
 		arg.OrderIndex,
 		arg.IsLive,
+		arg.Module,
 	)
 	var id uuid.UUID
 	err := row.Scan(&id)
@@ -135,16 +152,21 @@ func (q *Queries) AptUpsertSubject(ctx context.Context, arg AptUpsertSubjectPara
 }
 
 const aptUpsertTopic = `-- name: AptUpsertTopic :one
-INSERT INTO apt_topics (subject_id, slug, name, order_index) VALUES ($1, $2, $3, $4)
-ON CONFLICT (slug) DO UPDATE SET subject_id = EXCLUDED.subject_id, name = EXCLUDED.name, order_index = EXCLUDED.order_index
+INSERT INTO apt_topics (subject_id, slug, name, order_index, note, note_source, note_url, note_license) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+ON CONFLICT (slug) DO UPDATE SET subject_id = EXCLUDED.subject_id, name = EXCLUDED.name, order_index = EXCLUDED.order_index,
+    note = EXCLUDED.note, note_source = EXCLUDED.note_source, note_url = EXCLUDED.note_url, note_license = EXCLUDED.note_license
 RETURNING id
 `
 
 type AptUpsertTopicParams struct {
-	SubjectID  uuid.UUID `json:"subject_id"`
-	Slug       string    `json:"slug"`
-	Name       string    `json:"name"`
-	OrderIndex int32     `json:"order_index"`
+	SubjectID   uuid.UUID `json:"subject_id"`
+	Slug        string    `json:"slug"`
+	Name        string    `json:"name"`
+	OrderIndex  int32     `json:"order_index"`
+	Note        string    `json:"note"`
+	NoteSource  string    `json:"note_source"`
+	NoteUrl     string    `json:"note_url"`
+	NoteLicense string    `json:"note_license"`
 }
 
 func (q *Queries) AptUpsertTopic(ctx context.Context, arg AptUpsertTopicParams) (uuid.UUID, error) {
@@ -153,6 +175,10 @@ func (q *Queries) AptUpsertTopic(ctx context.Context, arg AptUpsertTopicParams) 
 		arg.Slug,
 		arg.Name,
 		arg.OrderIndex,
+		arg.Note,
+		arg.NoteSource,
+		arg.NoteUrl,
+		arg.NoteLicense,
 	)
 	var id uuid.UUID
 	err := row.Scan(&id)

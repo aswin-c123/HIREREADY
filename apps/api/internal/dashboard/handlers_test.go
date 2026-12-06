@@ -21,10 +21,10 @@ func TestModuleScore(t *testing.T) {
 }
 
 func TestAptModule(t *testing.T) {
-	if m := aptModule(0, 0); m.Status != "not_started" || m.Value != "" {
+	if m := practiceModule("aptitude", "Aptitude", "/aptitude", 0, 0); m.Status != "not_started" || m.Value != "" {
 		t.Fatalf("%+v", m)
 	}
-	if m := aptModule(40, 68); m.Status != "active" || m.Value != "68%" {
+	if m := practiceModule("aptitude", "Aptitude", "/aptitude", 40, 68); m.Status != "active" || m.Value != "68%" {
 		t.Fatalf("%+v", m)
 	}
 }

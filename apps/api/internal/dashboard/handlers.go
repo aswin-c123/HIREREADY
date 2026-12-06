@@ -108,8 +108,10 @@ func (h *Handlers) Get(c *gin.Context) {
 		Week  string `json:"week"`
 		Score int    `json:"score"`
 	}
-	acc, _ := h.Q.AptRecentAccuracy(c, uid)
+	acc, _ := h.Q.AptRecentAccuracy(c, gen.AptRecentAccuracyParams{UserID: uid, Module: "aptitude"})
+	csAcc, _ := h.Q.AptRecentAccuracy(c, gen.AptRecentAccuracyParams{UserID: uid, Module: "corecs"})
 	aptActive := acc.Answered > 0
+	csActive := csAcc.Answered > 0
 	dsaTrendActive := totals.Solved > 0
 	trend := make([]point, 0, 8)
 	for i := 7; i >= 0; i-- {
@@ -124,8 +126,15 @@ func (h *Handlers) Get(c *gin.Context) {
 		if dsaTrendActive && totals.Total > 0 {
 			parts = append(parts, int(math.Round(100*float64(n)/float64(totals.Total))))
 		}
-		if aptActive {
-			asOf, _ := h.Q.AptAccuracyAsOf(c, gen.AptAccuracyAsOfParams{UserID: uid, CreatedAt: time.Date(end.Year(), end.Month(), end.Day(), 0, 0, 0, 0, loc)})
+		cutoff := time.Date(end.Year(), end.Month(), end.Day(), 0, 0, 0, 0, loc)
+		for _, m := range []struct {
+			active bool
+			name   string
+		}{{aptActive, "aptitude"}, {csActive, "corecs"}} {
+			if !m.active {
+				continue
+			}
+			asOf, _ := h.Q.AptAccuracyAsOf(c, gen.AptAccuracyAsOfParams{UserID: uid, CreatedAt: cutoff, Module: m.name})
 			if asOf.Answered > 0 {
 				parts = append(parts, ModuleScore(int(asOf.Correct), int(asOf.Answered)))
 			}
@@ -140,8 +149,8 @@ func (h *Handlers) Get(c *gin.Context) {
 	dsaActive := totals.Solved > 0 || len(recent) > 0
 	aptScore := ModuleScore(int(acc.Correct), int(acc.Answered))
 	modules := []module{
-		aptModule(acc.Answered, aptScore),
-		{Key: "core_cs", Label: "Core CS", Status: "not_started", Href: "/core-cs"},
+		practiceModule("aptitude", "Aptitude", "/aptitude", acc.Answered, aptScore),
+		practiceModule("core_cs", "Core CS", "/core-cs", csAcc.Answered, ModuleScore(int(csAcc.Correct), int(csAcc.Answered))),
 		{Key: "dsa", Label: "DSA", Status: "active", Value: itoa(int(totals.Solved)) + " of " + itoa(int(totals.Total)), Sub: "Problems solved", Href: "/dsa"},
 		{Key: "arena", Label: "Arena rating", Status: "not_started", Href: "/arena"},
 		{Key: "ats", Label: "ATS score", Status: "not_started", Href: "/resume"},
@@ -158,6 +167,10 @@ func (h *Handlers) Get(c *gin.Context) {
 	if aptActive {
 		parts = append(parts, aptScore)
 		basis = append(basis, "Aptitude")
+	}
+	if csActive {
+		parts = append(parts, ModuleScore(int(csAcc.Correct), int(csAcc.Answered)))
+		basis = append(basis, "Core CS")
 	}
 	if len(parts) > 0 {
 		readiness = gin.H{"score": Readiness(parts), "basis": basis, "change": trend[7].Score - trend[6].Score}
@@ -178,14 +191,16 @@ func (h *Handlers) Get(c *gin.Context) {
 			Href: "/dsa?topic=" + s.Slug,
 		})
 	}
-	aptWeak, _ := h.Q.AptWeakTopics(c, uid)
-	for _, w := range aptWeak {
-		rate := ModuleScore(int(w.Correct), int(w.Answered))
-		weakAreas = append(weakAreas, weak{
-			Topic: w.Name, Module: "Aptitude", Pct: rate, Display: itoa(rate) + "%",
-			Meta: "Aptitude. " + itoa(int(w.Correct)) + " of " + itoa(int(w.Answered)) + " answers correct",
-			Href: "/aptitude/practice/" + w.Slug,
-		})
+	for _, m := range []struct{ key, label, path string }{{"aptitude", "Aptitude", "/aptitude"}, {"corecs", "Core CS", "/core-cs"}} {
+		weakRows, _ := h.Q.AptWeakTopics(c, gen.AptWeakTopicsParams{UserID: uid, Module: m.key})
+		for _, w := range weakRows {
+			rate := ModuleScore(int(w.Correct), int(w.Answered))
+			weakAreas = append(weakAreas, weak{
+				Topic: w.Name, Module: m.label, Pct: rate, Display: itoa(rate) + "%",
+				Meta: m.label + ". " + itoa(int(w.Correct)) + " of " + itoa(int(w.Answered)) + " answers correct",
+				Href: m.path + "/practice/" + w.Slug,
+			})
+		}
 	}
 	sort.Slice(weakAreas, func(i, j int) bool { return weakAreas[i].Pct < weakAreas[j].Pct })
 	if len(weakAreas) > 4 {
@@ -233,9 +248,9 @@ func Readiness(scores []int) int {
 	return int(math.Round(float64(sum) / float64(len(scores))))
 }
 
-func aptModule(answered int32, score int) module {
+func practiceModule(key, label, href string, answered int32, score int) module {
 	if answered == 0 {
-		return module{Key: "aptitude", Label: "Aptitude", Status: "not_started", Href: "/aptitude"}
+		return module{Key: key, Label: label, Status: "not_started", Href: href}
 	}
-	return module{Key: "aptitude", Label: "Aptitude", Status: "active", Value: itoa(score) + "%", Sub: "Accuracy, last " + itoa(int(answered)) + " answers", Href: "/aptitude"}
+	return module{Key: key, Label: label, Status: "active", Value: itoa(score) + "%", Sub: "Accuracy, last " + itoa(int(answered)) + " answers", Href: href}
 }
