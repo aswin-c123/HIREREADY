@@ -19,7 +19,7 @@ LIMIT $2;
 -- name: AptCreateExamAttempt :one
 INSERT INTO apt_exam_attempts (user_id, template_id, title, question_ids, option_orders, duration_seconds,
                                marks_correct, marks_wrong, deadline_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now() + make_interval(secs => $6))
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now() + ($6::int * interval '1 second'))
 RETURNING id, started_at, deadline_at;
 
 -- name: AptExamAttempt :one
@@ -77,15 +77,18 @@ FROM apt_exam_attempts WHERE user_id = $1 ORDER BY started_at DESC LIMIT 20;
 -- Share of other finished attempts of the same template that scored lower. Shown only with 20+ attempts.
 SELECT count(*)::int AS total,
        (count(*) FILTER (WHERE score < $2))::int AS below
-FROM apt_exam_attempts WHERE template_id = $1 AND status <> 'in_progress' AND score IS NOT NULL;
+FROM apt_exam_attempts WHERE template_id = $1 AND status <> 'in_progress' ;
 
 -- name: AptExamTopicBreakdown :many
+-- Counts every question in the exam, answered or not.
 SELECT t.name, count(*)::int AS total,
        (count(*) FILTER (WHERE ea.is_correct))::int AS correct
-FROM apt_exam_answers ea
-JOIN apt_questions q ON q.id = ea.question_id
+FROM apt_exam_attempts a
+CROSS JOIN LATERAL unnest(a.question_ids) AS u(qid)
+JOIN apt_questions q ON q.id = u.qid
 JOIN apt_topics t ON t.id = q.topic_id
-WHERE ea.attempt_id = $1
+LEFT JOIN apt_exam_answers ea ON ea.attempt_id = a.id AND ea.question_id = q.id
+WHERE a.id = $1
 GROUP BY t.name ORDER BY t.name;
 
 -- name: AptBumpDailyExam :exec

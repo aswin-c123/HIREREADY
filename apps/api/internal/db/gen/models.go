@@ -31,29 +31,29 @@ type AptExamAttempt struct {
 	QuestionIds     []uuid.UUID     `json:"question_ids"`
 	OptionOrders    json.RawMessage `json:"option_orders"`
 	DurationSeconds int32           `json:"duration_seconds"`
-	MarksCorrect    pgtype.Numeric  `json:"marks_correct"`
-	MarksWrong      pgtype.Numeric  `json:"marks_wrong"`
+	MarksCorrect    float64         `json:"marks_correct"`
+	MarksWrong      float64         `json:"marks_wrong"`
 	StartedAt       time.Time       `json:"started_at"`
 	DeadlineAt      time.Time       `json:"deadline_at"`
 	FinishedAt      *time.Time      `json:"finished_at"`
-	Score           pgtype.Numeric  `json:"score"`
-	CorrectCount    pgtype.Int4     `json:"correct_count"`
-	WrongCount      pgtype.Int4     `json:"wrong_count"`
-	SkippedCount    pgtype.Int4     `json:"skipped_count"`
+	Score           float64         `json:"score"`
+	CorrectCount    int32           `json:"correct_count"`
+	WrongCount      int32           `json:"wrong_count"`
+	SkippedCount    int32           `json:"skipped_count"`
 }
 
 type AptExamTemplate struct {
-	ID              uuid.UUID      `json:"id"`
-	Slug            string         `json:"slug"`
-	Name            string         `json:"name"`
-	Description     string         `json:"description"`
-	TopicSlugs      []string       `json:"topic_slugs"`
-	QuestionCount   int32          `json:"question_count"`
-	DurationSeconds int32          `json:"duration_seconds"`
-	MarksCorrect    pgtype.Numeric `json:"marks_correct"`
-	MarksWrong      pgtype.Numeric `json:"marks_wrong"`
-	OrderIndex      int32          `json:"order_index"`
-	IsActive        bool           `json:"is_active"`
+	ID              uuid.UUID `json:"id"`
+	Slug            string    `json:"slug"`
+	Name            string    `json:"name"`
+	Description     string    `json:"description"`
+	TopicSlugs      []string  `json:"topic_slugs"`
+	QuestionCount   int32     `json:"question_count"`
+	DurationSeconds int32     `json:"duration_seconds"`
+	MarksCorrect    float64   `json:"marks_correct"`
+	MarksWrong      float64   `json:"marks_wrong"`
+	OrderIndex      int32     `json:"order_index"`
+	IsActive        bool      `json:"is_active"`
 }
 
 type AptPracticeAnswer struct {

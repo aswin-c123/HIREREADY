@@ -12,12 +12,14 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"hireready/api/internal/aptitude"
 	"hireready/api/internal/auth"
 	"hireready/api/internal/config"
 	"hireready/api/internal/dashboard"
 	"hireready/api/internal/db"
 	"hireready/api/internal/db/gen"
 	"hireready/api/internal/dsa"
+	"hireready/api/internal/exam"
 	"hireready/api/internal/httpx"
 	"hireready/api/internal/runnerclient"
 )
@@ -44,6 +46,9 @@ func main() {
 	authH := auth.NewHandlers(q)
 	dsaH := &dsa.Handlers{Pool: pool, Q: q, Runner: runner}
 	dashH := &dashboard.Handlers{Q: q}
+	aptH := &aptitude.Handlers{Pool: pool, Q: q}
+	examH := &exam.Handlers{Pool: pool, Q: q}
+	go examH.RunSweeper(ctx)
 
 	if os.Getenv("GIN_MODE") == "" {
 		gin.SetMode(gin.ReleaseMode)
@@ -78,6 +83,19 @@ func main() {
 	api.POST("/problems/:slug/submit", execLimit, dsaH.Submit)
 	api.GET("/problems/:slug/submissions", dsaH.Submissions)
 	api.GET("/submissions/:id", dsaH.SubmissionCode)
+
+	// Aptitude. Answers are cheap writes, but each one still costs a transaction, so they get a budget too.
+	answerLimit := httpx.PerUser(httpx.NewLimiter(120, time.Minute), "You are answering very fast. Slow down a little.")
+	api.GET("/aptitude", aptH.Overview)
+	api.GET("/aptitude/topics/:slug/next", aptH.NextQuestion)
+	api.POST("/aptitude/questions/:id/answer", answerLimit, aptH.Answer)
+	api.POST("/aptitude/questions/:id/report", httpx.PerUser(httpx.NewLimiter(20, time.Hour), "Too many reports. Thank you, we will look at them."), aptH.Report)
+	api.GET("/aptitude/exams", examH.List)
+	api.POST("/aptitude/exams", httpx.PerUser(httpx.NewLimiter(10, time.Minute), "Too many exams started. Wait a moment."), examH.Start)
+	api.GET("/aptitude/exams/:id", examH.Get)
+	api.PUT("/aptitude/exams/:id/answers/:qid", answerLimit, examH.SaveAnswer)
+	api.POST("/aptitude/exams/:id/submit", examH.Submit)
+	api.GET("/aptitude/exams/:id/result", examH.Result)
 
 	srv := &http.Server{Addr: cfg.Addr, Handler: r, ReadHeaderTimeout: 5 * time.Second}
 	go func() {

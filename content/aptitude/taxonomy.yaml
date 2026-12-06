@@ -1,0 +1,20 @@
+# Subjects and topics. A subject with live: false shows as "coming soon" and its questions are never served.
+subjects:
+  - slug: quantitative
+    name: Quantitative
+    live: true
+    topics:
+      - { slug: percentages, name: Percentages }
+      - { slug: time-work, name: Time and work }
+      - { slug: speed-distance, name: Speed and distance }
+      - { slug: ratio-proportion, name: Ratio and proportion }
+      - { slug: profit-loss, name: Profit and loss }
+      - { slug: interest, name: Interest }
+  - slug: verbal
+    name: Verbal ability
+    live: false
+    topics: []
+  - slug: logical
+    name: Logical reasoning
+    live: false
+    topics: []

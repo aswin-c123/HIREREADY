@@ -1,0 +1,21 @@
+# Ready-made exams. Exams with no topics draw from every live topic. Percentiles are computed per template.
+templates:
+  - slug: quant-mini
+    name: Quantitative mini mock
+    description: A quick check across all quantitative topics.
+    count: 20
+    minutes: 30
+  - slug: quant-full
+    name: Quantitative full mock
+    description: The full syllabus, paced like a placement test.
+    count: 50
+    minutes: 60
+  - slug: work-speed-sprint
+    name: Work and speed sprint
+    description: Time and work, speed and distance only.
+    topics: [time-work, speed-distance]
+    count: 15
+    minutes: 20
+marks:
+  correct: 1
+  wrong: 0.25

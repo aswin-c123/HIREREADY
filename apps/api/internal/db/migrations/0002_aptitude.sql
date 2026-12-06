@@ -77,8 +77,8 @@ CREATE TABLE apt_exam_templates (
     topic_slugs      text[] NOT NULL DEFAULT '{}',   -- empty = every live topic
     question_count   int  NOT NULL,
     duration_seconds int  NOT NULL,
-    marks_correct    numeric(4,2) NOT NULL DEFAULT 1,
-    marks_wrong      numeric(4,2) NOT NULL DEFAULT 0, -- stored positive; subtracted
+    marks_correct    double precision NOT NULL DEFAULT 1,
+    marks_wrong      double precision NOT NULL DEFAULT 0, -- stored positive; subtracted
     order_index      int  NOT NULL DEFAULT 0,
     is_active        boolean NOT NULL DEFAULT true
 );
@@ -93,15 +93,15 @@ CREATE TABLE apt_exam_attempts (
     question_ids     uuid[] NOT NULL,
     option_orders    jsonb NOT NULL,                -- per question: the shuffled permutation of option indexes
     duration_seconds int  NOT NULL,
-    marks_correct    numeric(4,2) NOT NULL,
-    marks_wrong      numeric(4,2) NOT NULL,
+    marks_correct    double precision NOT NULL,
+    marks_wrong      double precision NOT NULL,
     started_at       timestamptz NOT NULL DEFAULT now(),
     deadline_at      timestamptz NOT NULL,
     finished_at      timestamptz,
-    score            numeric(7,2),
-    correct_count    int,
-    wrong_count      int,
-    skipped_count    int
+    score            double precision NOT NULL DEFAULT 0,
+    correct_count    int NOT NULL DEFAULT 0,
+    wrong_count      int NOT NULL DEFAULT 0,
+    skipped_count    int NOT NULL DEFAULT 0
 );
 -- A user can have only one exam running at a time.
 CREATE UNIQUE INDEX apt_exam_one_active_idx ON apt_exam_attempts (user_id) WHERE status = 'in_progress';

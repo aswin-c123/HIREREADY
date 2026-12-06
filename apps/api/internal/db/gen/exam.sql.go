@@ -44,7 +44,7 @@ func (q *Queries) AptBumpDailyExam(ctx context.Context, arg AptBumpDailyExamPara
 const aptCreateExamAttempt = `-- name: AptCreateExamAttempt :one
 INSERT INTO apt_exam_attempts (user_id, template_id, title, question_ids, option_orders, duration_seconds,
                                marks_correct, marks_wrong, deadline_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now() + make_interval(secs => $6))
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now() + ($6::int * interval '1 second'))
 RETURNING id, started_at, deadline_at
 `
 
@@ -55,8 +55,8 @@ type AptCreateExamAttemptParams struct {
 	QuestionIds     []uuid.UUID     `json:"question_ids"`
 	OptionOrders    json.RawMessage `json:"option_orders"`
 	DurationSeconds int32           `json:"duration_seconds"`
-	MarksCorrect    pgtype.Numeric  `json:"marks_correct"`
-	MarksWrong      pgtype.Numeric  `json:"marks_wrong"`
+	MarksCorrect    float64         `json:"marks_correct"`
+	MarksWrong      float64         `json:"marks_wrong"`
 }
 
 type AptCreateExamAttemptRow struct {
@@ -140,15 +140,15 @@ type AptExamAttemptRow struct {
 	QuestionIds     []uuid.UUID     `json:"question_ids"`
 	OptionOrders    json.RawMessage `json:"option_orders"`
 	DurationSeconds int32           `json:"duration_seconds"`
-	MarksCorrect    pgtype.Numeric  `json:"marks_correct"`
-	MarksWrong      pgtype.Numeric  `json:"marks_wrong"`
+	MarksCorrect    float64         `json:"marks_correct"`
+	MarksWrong      float64         `json:"marks_wrong"`
 	StartedAt       time.Time       `json:"started_at"`
 	DeadlineAt      time.Time       `json:"deadline_at"`
 	FinishedAt      *time.Time      `json:"finished_at"`
-	Score           pgtype.Numeric  `json:"score"`
-	CorrectCount    pgtype.Int4     `json:"correct_count"`
-	WrongCount      pgtype.Int4     `json:"wrong_count"`
-	SkippedCount    pgtype.Int4     `json:"skipped_count"`
+	Score           float64         `json:"score"`
+	CorrectCount    int32           `json:"correct_count"`
+	WrongCount      int32           `json:"wrong_count"`
+	SkippedCount    int32           `json:"skipped_count"`
 	ServerNow       time.Time       `json:"server_now"`
 }
 
@@ -183,14 +183,14 @@ SELECT id, user_id, template_id, title, status, question_ids, marks_correct, mar
 `
 
 type AptExamAttemptByIDRow struct {
-	ID           uuid.UUID      `json:"id"`
-	UserID       uuid.UUID      `json:"user_id"`
-	TemplateID   uuid.NullUUID  `json:"template_id"`
-	Title        string         `json:"title"`
-	Status       string         `json:"status"`
-	QuestionIds  []uuid.UUID    `json:"question_ids"`
-	MarksCorrect pgtype.Numeric `json:"marks_correct"`
-	MarksWrong   pgtype.Numeric `json:"marks_wrong"`
+	ID           uuid.UUID     `json:"id"`
+	UserID       uuid.UUID     `json:"user_id"`
+	TemplateID   uuid.NullUUID `json:"template_id"`
+	Title        string        `json:"title"`
+	Status       string        `json:"status"`
+	QuestionIds  []uuid.UUID   `json:"question_ids"`
+	MarksCorrect float64       `json:"marks_correct"`
+	MarksWrong   float64       `json:"marks_wrong"`
 }
 
 func (q *Queries) AptExamAttemptByID(ctx context.Context, id uuid.UUID) (AptExamAttemptByIDRow, error) {
@@ -215,16 +215,16 @@ FROM apt_exam_attempts WHERE user_id = $1 ORDER BY started_at DESC LIMIT 20
 `
 
 type AptExamHistoryRow struct {
-	ID           uuid.UUID      `json:"id"`
-	Title        string         `json:"title"`
-	Status       string         `json:"status"`
-	StartedAt    time.Time      `json:"started_at"`
-	FinishedAt   *time.Time     `json:"finished_at"`
-	Score        pgtype.Numeric `json:"score"`
-	CorrectCount pgtype.Int4    `json:"correct_count"`
-	WrongCount   pgtype.Int4    `json:"wrong_count"`
-	SkippedCount pgtype.Int4    `json:"skipped_count"`
-	TemplateID   uuid.NullUUID  `json:"template_id"`
+	ID           uuid.UUID     `json:"id"`
+	Title        string        `json:"title"`
+	Status       string        `json:"status"`
+	StartedAt    time.Time     `json:"started_at"`
+	FinishedAt   *time.Time    `json:"finished_at"`
+	Score        float64       `json:"score"`
+	CorrectCount int32         `json:"correct_count"`
+	WrongCount   int32         `json:"wrong_count"`
+	SkippedCount int32         `json:"skipped_count"`
+	TemplateID   uuid.NullUUID `json:"template_id"`
 }
 
 func (q *Queries) AptExamHistory(ctx context.Context, userID uuid.UUID) ([]AptExamHistoryRow, error) {
@@ -261,12 +261,12 @@ func (q *Queries) AptExamHistory(ctx context.Context, userID uuid.UUID) ([]AptEx
 const aptExamPercentile = `-- name: AptExamPercentile :one
 SELECT count(*)::int AS total,
        (count(*) FILTER (WHERE score < $2))::int AS below
-FROM apt_exam_attempts WHERE template_id = $1 AND status <> 'in_progress' AND score IS NOT NULL
+FROM apt_exam_attempts WHERE template_id = $1 AND status <> 'in_progress'
 `
 
 type AptExamPercentileParams struct {
-	TemplateID uuid.NullUUID  `json:"template_id"`
-	Score      pgtype.Numeric `json:"score"`
+	TemplateID uuid.NullUUID `json:"template_id"`
+	Score      float64       `json:"score"`
 }
 
 type AptExamPercentileRow struct {
@@ -359,15 +359,15 @@ FROM apt_exam_templates WHERE slug = $1 AND is_active
 `
 
 type AptExamTemplateBySlugRow struct {
-	ID              uuid.UUID      `json:"id"`
-	Slug            string         `json:"slug"`
-	Name            string         `json:"name"`
-	Description     string         `json:"description"`
-	TopicSlugs      []string       `json:"topic_slugs"`
-	QuestionCount   int32          `json:"question_count"`
-	DurationSeconds int32          `json:"duration_seconds"`
-	MarksCorrect    pgtype.Numeric `json:"marks_correct"`
-	MarksWrong      pgtype.Numeric `json:"marks_wrong"`
+	ID              uuid.UUID `json:"id"`
+	Slug            string    `json:"slug"`
+	Name            string    `json:"name"`
+	Description     string    `json:"description"`
+	TopicSlugs      []string  `json:"topic_slugs"`
+	QuestionCount   int32     `json:"question_count"`
+	DurationSeconds int32     `json:"duration_seconds"`
+	MarksCorrect    float64   `json:"marks_correct"`
+	MarksWrong      float64   `json:"marks_wrong"`
 }
 
 func (q *Queries) AptExamTemplateBySlug(ctx context.Context, slug string) (AptExamTemplateBySlugRow, error) {
@@ -393,15 +393,15 @@ FROM apt_exam_templates WHERE is_active ORDER BY order_index
 `
 
 type AptExamTemplatesRow struct {
-	ID              uuid.UUID      `json:"id"`
-	Slug            string         `json:"slug"`
-	Name            string         `json:"name"`
-	Description     string         `json:"description"`
-	TopicSlugs      []string       `json:"topic_slugs"`
-	QuestionCount   int32          `json:"question_count"`
-	DurationSeconds int32          `json:"duration_seconds"`
-	MarksCorrect    pgtype.Numeric `json:"marks_correct"`
-	MarksWrong      pgtype.Numeric `json:"marks_wrong"`
+	ID              uuid.UUID `json:"id"`
+	Slug            string    `json:"slug"`
+	Name            string    `json:"name"`
+	Description     string    `json:"description"`
+	TopicSlugs      []string  `json:"topic_slugs"`
+	QuestionCount   int32     `json:"question_count"`
+	DurationSeconds int32     `json:"duration_seconds"`
+	MarksCorrect    float64   `json:"marks_correct"`
+	MarksWrong      float64   `json:"marks_wrong"`
 }
 
 func (q *Queries) AptExamTemplates(ctx context.Context) ([]AptExamTemplatesRow, error) {
@@ -437,10 +437,12 @@ func (q *Queries) AptExamTemplates(ctx context.Context) ([]AptExamTemplatesRow, 
 const aptExamTopicBreakdown = `-- name: AptExamTopicBreakdown :many
 SELECT t.name, count(*)::int AS total,
        (count(*) FILTER (WHERE ea.is_correct))::int AS correct
-FROM apt_exam_answers ea
-JOIN apt_questions q ON q.id = ea.question_id
+FROM apt_exam_attempts a
+CROSS JOIN LATERAL unnest(a.question_ids) AS u(qid)
+JOIN apt_questions q ON q.id = u.qid
 JOIN apt_topics t ON t.id = q.topic_id
-WHERE ea.attempt_id = $1
+LEFT JOIN apt_exam_answers ea ON ea.attempt_id = a.id AND ea.question_id = q.id
+WHERE a.id = $1
 GROUP BY t.name ORDER BY t.name
 `
 
@@ -450,8 +452,9 @@ type AptExamTopicBreakdownRow struct {
 	Correct int32  `json:"correct"`
 }
 
-func (q *Queries) AptExamTopicBreakdown(ctx context.Context, attemptID uuid.UUID) ([]AptExamTopicBreakdownRow, error) {
-	rows, err := q.db.Query(ctx, aptExamTopicBreakdown, attemptID)
+// Counts every question in the exam, answered or not.
+func (q *Queries) AptExamTopicBreakdown(ctx context.Context, id uuid.UUID) ([]AptExamTopicBreakdownRow, error) {
+	rows, err := q.db.Query(ctx, aptExamTopicBreakdown, id)
 	if err != nil {
 		return nil, err
 	}
@@ -509,12 +512,12 @@ RETURNING id
 `
 
 type AptFinishExamParams struct {
-	ID           uuid.UUID      `json:"id"`
-	Status       string         `json:"status"`
-	Score        pgtype.Numeric `json:"score"`
-	CorrectCount pgtype.Int4    `json:"correct_count"`
-	WrongCount   pgtype.Int4    `json:"wrong_count"`
-	SkippedCount pgtype.Int4    `json:"skipped_count"`
+	ID           uuid.UUID `json:"id"`
+	Status       string    `json:"status"`
+	Score        float64   `json:"score"`
+	CorrectCount int32     `json:"correct_count"`
+	WrongCount   int32     `json:"wrong_count"`
+	SkippedCount int32     `json:"skipped_count"`
 }
 
 // Compare-and-set: only one caller (submit or the expiry sweeper) can move it out of in_progress.
