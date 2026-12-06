@@ -42,7 +42,7 @@ export function Plan({ iv, onChange }: { iv: Interview; onChange: (v: Interview)
       <div style={{ display: "flex", flexWrap: "wrap", gap: "12px 24px", alignItems: "center" }}>
         <div style={{ flex: "1 1 320px" }}>
           <h1 style={{ fontSize: 28 }}>{iv.role || "Your interview"}</h1>
-          <p className="muted">{KIND_LABEL[iv.kind]} interview, {on} questions, about {Math.round(iv.planned_seconds / 60)} minutes, by {iv.mode === "voice" ? "voice" : "typing"}.</p>
+          <p className="muted">{KIND_LABEL[iv.kind]} interview, {on} questions, about {Math.round((on * 140) / 60)} minutes, by {iv.mode === "voice" ? "voice" : "typing"}.</p>
         </div>
         <Link href="/interview" className="tlink">Back</Link>
         <button type="button" className="btn btn-primary btn-lg" onClick={start} disabled={busy}>{busy ? "Starting" : "Start interview"}</button>

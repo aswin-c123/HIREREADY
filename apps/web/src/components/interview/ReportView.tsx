@@ -38,7 +38,7 @@ export function ReportView({ id }: { id: string }) {
       <div style={{ display: "flex", flexWrap: "wrap", gap: "12px 24px", alignItems: "center" }}>
         <div style={{ flex: "1 1 320px" }}>
           <h1 style={{ fontSize: 28 }}>{r.role || "Interview"} report</h1>
-          {rep && <p className="muted">{rep.questions_asked} questions, {rep.minutes} minutes{rep.planned_minutes ? ` of ${rep.planned_minutes} planned` : ""}.</p>}
+          {rep && <p className="muted">{rep.questions_asked} {rep.questions_asked === 1 ? "question" : "questions"}, {Math.max(1, Math.round(rep.minutes))} {Math.round(rep.minutes) <= 1 ? "minute" : "minutes"}{rep.planned_minutes ? ` of about ${Math.round(rep.planned_minutes)} planned` : ""}.</p>}
         </div>
         <Link href="/interview" className="tlink">All interviews</Link>
         <Link href="/interview/new" className="btn">Another interview</Link>
