@@ -1,5 +1,10 @@
 # Interview Prep Platform — Requirements, Architecture & Plan
 
+> **Mock interview: what was built, and where it differs from the plan below.** The module is built and described in
+> `docs/interview-module.md`. The Go API conducts the interview and keeps all state in Postgres. A stateless Python
+> service (`apps/brain`, LangGraph) does the thinking and a second one (`apps/voice`) does speech. The sections below were
+> the first plan: where they disagree with `docs/interview-module.md`, that document is current.
+
 > Source of truth for *what* to build: [`do.md`](./do.md). This document defines *how* to build it.
 > Every module in `do.md` maps to a section below (see §11 Traceability).
 
@@ -14,7 +19,7 @@
 | AI hardware | RTX 3050 **4 GB VRAM** (laptop). |
 | LLM | **Ollama**, ~3–4B instruct model quantized (default `qwen2.5:3b-instruct` Q4; swappable via env). Behind a Go `LLM` interface, so a bigger or cloud model can replace it later. |
 | STT | **faster-whisper** (open source), on CPU int8 by default (`base.en` for live preview, `small.en` for final transcripts); can move to CUDA if VRAM allows. |
-| TTS | **Piper** (open source, fast on CPU). Kokoro-82M is an optional upgrade. |
+| TTS | **Kokoro-82M** via ONNX on the CPU (Apache-2.0). Chosen over Piper after measuring: better voice, first clause in about 0.5 s. |
 | Code execution | **Server-side Docker sandbox, Python only in v1**, behind a Go `CodeRunner` interface (C++/Java/Go later). |
 | Auth | **Auth.js v5**: Email + password (Credentials, verified by Go API, argon2id hash) and **Google OAuth**. |
 | Content | **AI-generated seed plus a CLI import.** Content is original (not copied from IndiaBix or NeetCode), generated offline, human-reviewed, and validated before import. |
@@ -32,7 +37,7 @@
 - **Frontend (`apps/web`):** Next.js (App Router) + React + TypeScript, Tailwind CSS, shadcn/ui, GSAP (`@gsap/react` `useGSAP` + `ScrollTrigger`), Monaco Editor, React Flow (DSA roadmap graph), `@ricky0123/vad-web` (in-browser voice activity detection), Auth.js v5.
 - **Backend (`apps/api`):** Go, Gin, `pgx/v5` + `sqlc`, `golang-migrate`, `coder/websocket`, `pdftotext` (poppler-utils) for PDF text extraction.
 - **Code runner (`apps/runner`):** Go service that owns the Docker socket and runs a Python sandbox image.
-- **AI node (`apps/ai-node`, runs on the GPU PC):** Ollama + a small Python FastAPI "voice" service (faster-whisper + Piper).
+- **AI node (`apps/ai-node`, runs on the GPU PC):** Ollama + a small Python FastAPI "voice" service (faster-whisper + Kokoro).
 - **Database:** PostgreSQL 16.
 - **Infra:** Docker Compose (VPS), Caddy (HTTPS reverse proxy), Tailscale (VPS ↔ PC).
 
@@ -59,7 +64,7 @@ flowchart LR
 
     subgraph PC["Developer GPU PC (RTX 3050 4GB)"]
         Ollama["Ollama\n(3-4B LLM, GPU)"]
-        Voice["ai-node voice service\nfaster-whisper STT + Piper TTS"]
+        Voice["ai-node voice service\nfaster-whisper STT + Kokoro TTS"]
     end
 
     UI --> Caddy
@@ -218,7 +223,7 @@ flowchart LR
 | Ollama | 11434 | `OLLAMA_KEEP_ALIVE=30m`; Q4 3B model ≈ 2–2.5 GB VRAM |
 | voice (FastAPI) | 8001 | `POST /stt` (wav/pcm → text), `POST /tts` (text → wav/opus), `GET /health` |
 
-- On a 4 GB GPU: the LLM runs on the GPU, while Whisper and Piper run on the CPU. That avoids running out of VRAM.
+- On a 4 GB GPU: the LLM runs on the GPU, while Whisper and Kokoro run on the CPU. That avoids running out of VRAM.
 - **Quality caveat:** a 3B model is fine for conversational follow-ups and for scoring one question at a time with JSON output. It is weaker for deep technical judgment. The `LLM` interface allows a bigger or cloud model later with no other changes.
 - **Content generation is a separate, offline job** (§9). Because speed doesn't matter there, it can use a larger model (e.g. 7–8B) on CPU/RAM.
 
@@ -459,7 +464,7 @@ Each phase follows the same order: schema/migrations → sqlc queries → Go end
    - Server-authoritative timer, status relay, tab-switch forfeit, winner rules, Elo; lobby, match UI, and history.
 6. **AI node**
    - Ollama model pull/benchmark on the 3050.
-   - FastAPI voice service (faster-whisper + Piper).
+   - FastAPI voice service (faster-whisper + Kokoro).
    - Go `LLM` and voice clients, health checks, and the "AI offline" UX.
 7. **ATS Resume Reviewer**
    - PDF extraction, LLM structured parse, JD keywords, the deterministic ATS scoring engine, recommendations, and the report UI.

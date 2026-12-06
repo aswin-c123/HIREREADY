@@ -123,6 +123,18 @@ def fallback_claims(resume_text: str) -> list[str]:
 
 
 # --------------------------------------------------------------------------------------------------
+def _rank_bank(bank: list[dict], context: str) -> list[dict]:
+    """Core CS questions that touch the job description or resume come first, and no topic repeats while others remain."""
+    ctx = content_words(context)
+    scored = sorted(enumerate(bank), key=lambda ib: (-len(content_words(ib[1].get("topic", "") + " " + ib[1].get("stem", "")) & ctx), ib[0]))
+    seen: set[str] = set()
+    first, rest = [], []
+    for _, b in scored:
+        (rest if b.get("topic") in seen else first).append(b)
+        seen.add(b.get("topic"))
+    return first + rest
+
+
 def build_plan_graph(llm: LLM):
     async def intake_jd(s: PlanState) -> dict:
         jd = s["jd_text"][:3500]
@@ -253,7 +265,7 @@ def build_plan_graph(llm: LLM):
         tech.sort(key=lambda r: (not r["must_have"], order.get(r["state"], 3)))
         dsa_req = next((r for r in tech if re.search(r"data structure|algorithm|dsa|problem", r["name"], re.I)), None)
         jd_items = [{"type": "jd", "req": r} for r in tech if r is not dsa_req]
-        bank = list(s.get("bank", []))
+        bank = _rank_bank(list(s.get("bank", [])), s["jd_text"] + " " + s["resume_text"])
         corecs = [{"type": "corecs", "bank": b} for b in bank]
         seq: list[dict] = [{"type": "hr", "key": "intro"}]
         r, j, c = 0, 0, 0
@@ -356,7 +368,7 @@ def build_plan_graph(llm: LLM):
                 p = slot["project"]
                 name = p["name"]
                 quote = p["quote"]
-                got = await ask(f"q_resume_{i}", f"The candidate is applying for {role}. Ask about the resume line, using its own words. Ask what they built or did, their own part, or one decision. Do not invent details.",
+                got = await ask(f"q_resume_{i}", f"The candidate is applying for {role}. Ask about the resume line, using its own words. The candidate already told you WHAT they built, so never ask what they built or did. Ask why they made one specific decision, how one specific part works, what went wrong and how they fixed it, or what they would change. Do not invent details.",
                                 f"RESUME LINE: {quote}")
                 use_model = bool(got) and overlap(got["question"], quote + " " + name) >= 0.15
                 if use_model:
@@ -370,9 +382,9 @@ def build_plan_graph(llm: LLM):
             elif t == "jd":
                 req = slot["req"]
                 ev = req.get("evidence") or ""
-                got = await ask(f"q_jd_{i}", f"The candidate is applying for {role} ({level} level). Test understanding of the skill, in a way a {level} candidate can answer. If resume evidence is given, you may refer to it.",
+                got = await ask(f"q_jd_{i}", f"The candidate is applying for {role} ({level} level). Ask a practical question about the skill that a {level} candidate can answer: start with How would you, What would you do if, or Why would you, about a specific situation in this role. Never ask them to define or explain the skill in their own words. If resume evidence is given, you may refer to it.",
                                 f"SKILL: {req['name']}\nRESUME EVIDENCE: {ev or 'none'}")
-                question = got["question"].strip() if got and overlap(req["name"], got["question"]) >= 0.3 else f"Can you explain {req['name']} in your own words, and describe where you have used it?"
+                question = got["question"].strip() if got and overlap(req["name"], got["question"]) >= 0.3 else f"Tell me how you have used {req['name']}, or how you would apply it in this role."
                 kp = got["key_points"] if got and overlap(req["name"], got["question"]) >= 0.3 else ["Defines the idea correctly", "Gives a practical example", "Mentions a trade-off or a common mistake"]
                 topics.append({**base, "kind": "jd", "title": req["name"], "source": "Job description", "grading": "ai", "question": question, "key_points": kp,
                                "why": f"The job asks for {req['name']}. " + (req["note"] if req["state"] != "soft" else ""), "requirement": req["name"]})

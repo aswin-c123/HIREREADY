@@ -311,3 +311,27 @@ def test_words_ignore_sentence_final_full_stops():
     from brain.textutil import overlap, words
     assert words("I used Java. Then Node.js.") == ["i", "used", "java", "then", "node.js"]
     assert overlap("Java", "Tell me about a project you led in Java.") == 1.0
+
+
+def test_turn_request_accepts_null_lists():
+    from brain.app import TurnReq
+    r = TurnReq(topics=[{"question": "q", "kind": "intro"}], idx=0, current_question="q", answer="a", history=None, claims=None)
+    assert r.history == [] and r.claims == []
+
+
+def test_bank_ranked_by_relevance_and_topic_spread():
+    from brain.plan import _rank_bank
+    bank = [{"topic": "Number systems", "stem": "little endian byte order"}, {"topic": "Number systems", "stem": "binary to hex"},
+            {"topic": "Operating systems", "stem": "what is a mutex deadlock in threads"}]
+    out = _rank_bank(bank, "We use threads and a mutex in our Java services")
+    assert out[0]["topic"] == "Operating systems"
+    assert out[1]["topic"] == "Number systems" and out[2]["topic"] == "Number systems"
+
+
+def test_personal_key_points_do_not_need_shared_words():
+    answer = "In my last project the team disagreed about the design, so I set up a call and we agreed to try one approach."
+    kps = ["Describes a specific situation", "Gives a measured outcome"]
+    pts = [{"covered": "yes", "quote": "In my last project the team disagreed"}, {"covered": "yes", "quote": "I set up a call"}]
+    assert score_points(kps, pts, answer, personal=True)[1] == ["yes", "yes"]
+    short = [{"covered": "yes", "quote": "the team disagreed"}, {"covered": "yes", "quote": "set up a call"}]
+    assert score_points(kps, short, answer, personal=False)[1] == ["partial", "partial"]  # four words or fewer, and no shared words

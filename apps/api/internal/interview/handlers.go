@@ -29,6 +29,7 @@ type Handlers struct {
 	// VoiceURL is only reported to the page, which talks to the voice service itself.
 	VoiceAvailable func(context.Context) bool
 
+	lastTurn atomic.Int64 // unix nanoseconds when the interviewer last finished speaking; grading waits a little after it
 	inflight atomic.Int32 // turns being generated right now; grading waits for 0 so the GPU serves the turn first
 }
 

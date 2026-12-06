@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -133,7 +134,10 @@ func (h *Handlers) Turn(c *gin.Context) {
 	_ = h.Q.InterviewTouch(c, iv.ID)
 
 	h.inflight.Add(1)
-	defer h.inflight.Add(-1)
+	defer func() {
+		h.lastTurn.Store(time.Now().UnixNano())
+		h.inflight.Add(-1)
+	}()
 	s := newSSE(c)
 	began := time.Now()
 
@@ -145,9 +149,14 @@ func (h *Handlers) Turn(c *gin.Context) {
 	source := "brain"
 	if err != nil || !validResult(res, req) {
 		source = "fallback"
+		why := "invalid_result"
+		if err != nil {
+			why = err.Error()
+		}
+		log.Printf("interview %s: brain turn failed (%s), using the fallback question", iv.ID, why)
 		res = fallbackResult(topics, enabled, pos)
 		s.send("say", gin.H{"text": res.Say})
-		res.Flags = append(res.Flags, "brain_unavailable")
+		res.Flags = append(res.Flags, "brain_unavailable:"+truncate(why, 80))
 	}
 	res = enforceRules(res, topics, enabled, pos, req.FollowupsUsed)
 
@@ -172,7 +181,7 @@ func (h *Handlers) brainReq(iv gen.Interview, topics []Topic, enabled []int, las
 		in = append(in, TopicIn{Title: t.Title, Question: t.Question, Kind: t.Kind, KeyPoints: t.KeyPoints})
 	}
 	fu, cl := 0, 0
-	var hist []Msg
+	hist := []Msg{}
 	for _, t := range turns {
 		if t.TopicIdx == last.TopicIdx {
 			switch t.Kind {
@@ -205,7 +214,7 @@ func (h *Handlers) brainReq(iv gen.Interview, topics []Topic, enabled []int, las
 	if iv.StartedAt != nil {
 		elapsed = time.Since(*iv.StartedAt).Seconds()
 	}
-	return TurnReq{Role: role, Claims: claims, Topics: in, Idx: positionOf(enabled, int(last.TopicIdx)), CurrentQuestion: last.Question,
+	return TurnReq{Role: role, Claims: nonNil(claims), Topics: in, Idx: positionOf(enabled, int(last.TopicIdx)), CurrentQuestion: last.Question,
 		FollowupsUsed: fu, ClarifiesUsed: cl, History: hist, Answer: answer, ElapsedS: elapsed, BudgetS: float64(iv.PlannedSeconds)}
 }
 
@@ -281,4 +290,19 @@ func (h *Handlers) apply(c *gin.Context, iv gen.Interview, topics []Topic, enabl
 		return gen.InterviewTurn{}, false, err
 	}
 	return gen.InterviewTurn{ID: ins.ID, InterviewID: iv.ID, Seq: last.Seq + 1, TopicIdx: topic, Kind: kind, Question: res.Say, AskedAt: ins.AskedAt}, false, nil
+}
+
+func truncate(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return s[:n]
+}
+
+// nonNil makes sure an empty list is sent as [] and not null, which the brain rejects.
+func nonNil(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
 }

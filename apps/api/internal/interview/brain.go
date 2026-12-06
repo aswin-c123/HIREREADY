@@ -274,7 +274,8 @@ func (b *Brain) Turn(ctx context.Context, r TurnReq, onSay func(string)) (TurnRe
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 400 {
-		return TurnResult{}, &APIError{Status: resp.StatusCode, Code: "brain", Message: "turn rejected"}
+		detail, _ := io.ReadAll(io.LimitReader(resp.Body, 400))
+		return TurnResult{}, &APIError{Status: resp.StatusCode, Code: "brain", Message: "turn rejected: " + string(detail)}
 	}
 	sc := bufio.NewScanner(resp.Body)
 	sc.Buffer(make([]byte, 64<<10), 1<<20)

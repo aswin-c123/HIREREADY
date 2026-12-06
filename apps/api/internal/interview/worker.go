@@ -36,6 +36,14 @@ func (w *Worker) RunOnce(ctx context.Context) bool {
 		sleep(ctx, 250*time.Millisecond)
 		return true
 	}
+	// While someone is being interviewed, the model stays free for about 15 seconds after each reply. That is when the
+	// next answer is most likely to arrive, and a grading job started then would make the interviewer wait.
+	if since := time.Since(time.Unix(0, w.H.lastTurn.Load())); since < 15*time.Second {
+		if n, err := w.H.Q.InterviewCountActive(ctx); err == nil && n > 0 {
+			sleep(ctx, 500*time.Millisecond)
+			return true
+		}
+	}
 	job, err := w.H.Q.JobClaim(ctx)
 	if err != nil {
 		if !errors.Is(err, pgx.ErrNoRows) {
@@ -113,7 +121,7 @@ func (w *Worker) plan(ctx context.Context, job gen.InterviewJob) error {
 	if err != nil {
 		return err
 	}
-	rows, _ := q.InterviewBank(ctx, gen.InterviewBankParams{UserID: iv.UserID, Limit: 8})
+	rows, _ := q.InterviewBank(ctx, gen.InterviewBankParams{UserID: iv.UserID, Limit: 40})
 	began := time.Now()
 	resp, err := w.H.Brain.Plan(ctx, PlanReq{JDText: iv.JdText, ResumeText: iv.ResumeText, Kind: iv.Kind, Questions: int(iv.QuestionCount), Bank: bankFrom(rows)})
 	if err != nil {

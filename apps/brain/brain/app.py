@@ -10,7 +10,7 @@ from typing import Any
 
 from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
 from fastapi.responses import JSONResponse, StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from .config import CFG
 from .evaluate import evaluate
@@ -76,6 +76,11 @@ class Msg(BaseModel):
 
 
 class TurnReq(BaseModel):
+    @field_validator("claims", "history", mode="before")
+    @classmethod
+    def _no_null(cls, v):
+        return [] if v is None else v
+
     role: str = "the role"
     claims: list[str] = []
     topics: list[TopicIn]

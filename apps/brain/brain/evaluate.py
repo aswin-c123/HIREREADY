@@ -34,7 +34,7 @@ def strip_injection(answer: str) -> tuple[str, bool]:
     return " ".join(keep), len(keep) != len(parts)
 
 
-def score_points(key_points: list[str], points: list[dict], answer: str) -> tuple[float, list[str]]:
+def score_points(key_points: list[str], points: list[dict], answer: str, personal: bool = False) -> tuple[float, list[str]]:
     """Accuracy 0 to 10 from the verified points, and the final yes/partial/no per point."""
     final: list[str] = []
     total = 0.0
@@ -44,11 +44,16 @@ def score_points(key_points: list[str], points: list[dict], answer: str) -> tupl
         if c in ("yes", "partial"):
             # the quote must really come from the answer, and the answer must touch the key point's own words
             grounded = len(quote) >= 4 and overlap(quote, answer) >= 0.8
-            related = overlap(kp, answer) >= 0.15
+            # Key points about a person's own experience are abstract ("Describes a specific situation"), so they share few
+            # words with a good answer. For those, a real quote of a few words is the evidence. For subject questions
+            # the answer must also touch the key point's own words.
+            related = personal or overlap(kp, answer) >= 0.15 or len(quote.split()) >= 5
             if not grounded:
                 c = "no"
             elif not related:
                 c = "partial" if c == "yes" else "no"
+            elif c == "yes" and len(quote.split()) < 2:
+                c = "partial"
         final.append(c)
         total += {"yes": 1.0, "partial": 0.5}.get(c, 0.0)
     n = max(1, len(key_points))
@@ -128,7 +133,7 @@ async def evaluate(llm: LLM, q: dict) -> dict:
                    stats=stats, graded=False, status="failed", error=str(e)[:160])
         out["trace"] = [{"name": "evaluate", "ms": 0, "model": "", "level": -1, "ok": False, "tokens": 0, "note": str(e)[:120]}]
         return out
-    accuracy, final = score_points(key_points, data["points"], answer)
+    accuracy, final = score_points(key_points, data["points"], answer, personal=kind in PERSONAL_KINDS)
     if word_count(answer) < 5:
         accuracy = min(accuracy, 1.0)
     comm, stats = communication_score(str(data.get("clarity", "ok")), answer, int(q.get("answer_ms") or 0))

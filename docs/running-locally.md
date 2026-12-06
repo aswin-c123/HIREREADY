@@ -18,6 +18,35 @@ Needs Docker Desktop, Go 1.25+ and Node 24. All services read the one `.env` at 
    `cmd/corecs-ingest` (see `content/corecs/README.md`). Its questions are CC BY-NC 4.0, so non-commercial use only.
 6. Web: `cd apps/web && npm install && npm run dev` (or `npm run build && npm start`), then open http://localhost:3000
 
+## Mock interview (three more services)
+
+The mock interview needs a language model and, for voice, speech. Everything runs on this machine. Measured on a
+Ryzen 5 7535HS, 15 GB RAM and an RTX 3050 with 4 GB (see `docs/interview-part0-results.md`).
+
+1. **Ollama** (the language model). Install it, then once: `ollama pull qwen3:4b-instruct-2507-q4_K_M` and
+   `ollama pull qwen3:1.7b` (the slower fallback used if the first cannot load). For speed, start the server with
+   `OLLAMA_FLASH_ATTENTION=1` and `OLLAMA_KV_CACHE_TYPE=q8_0` in its environment; without them it still works, a little
+   slower. Close other GPU-heavy apps: the model wants about 3 GB of the 4 GB. If it cannot get the GPU, the brain drops
+   to a smaller setting by itself and `/health` reports `degraded`.
+2. **Brain** (plan, interviewer, grading; port 8200):
+   `cd apps/brain && python -m venv .venv && .venv/Scripts/python -m pip install -r requirements.txt`, then
+   `.venv/Scripts/python -m uvicorn brain.app:app --host 127.0.0.1 --port 8200`.
+   `BRAIN_FAKE=1` starts it with scripted answers and no model, for tests.
+3. **Voice** (speech to text and back; port 8100; only for voice interviews):
+   `cd apps/voice && python -m venv .venv && .venv/Scripts/python -m pip install -r requirements.txt`. Put the Kokoro files
+   `kokoro-v1.0.int8.onnx` and `voices-v1.0.bin` (Apache-2.0, from the kokoro-onnx releases) in `apps/voice/models/`.
+   Then `.venv/Scripts/python -m uvicorn voice.app:app --host 127.0.0.1 --port 8100`. The first start downloads the
+   Whisper `base.en` model. Without this service the setup page offers typing only.
+4. The API reads `BRAIN_URL`, `VOICE_URL` and `INTERVIEW_MAX_ACTIVE` (default 1, because one GPU serves one interview at
+   a time). The web app reaches the voice service through `VOICE_INTERNAL_URL` (default http://localhost:8100).
+5. Brain and voice check the same signed token and shared secret (`API_JWT_SECRET`) as the API.
+
+Brain tests: `cd apps/brain && .venv/Scripts/python -m pytest`. Quality run against the real model (about 5 minutes):
+`.venv/Scripts/python -m evalset.run_eval`; the result is written to `evalset/last_run.json`.
+Interview end-to-end tests: `cd apps/web && npx playwright test e2e/interview.spec.ts` (needs the brain and Ollama) and
+`e2e/interview-voice.spec.ts` (also needs the voice service; a fake microphone plays a recorded answer).
+Go integration tests with a fake brain: set `APT_TEST_DATABASE_URL` as below and run `go test ./internal/interview`.
+
 Tests:
 
 - Go: `cd apps/api && go test ./...`
