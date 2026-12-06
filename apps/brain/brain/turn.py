@@ -35,7 +35,7 @@ SYSTEM = (
 ACTION_HELP = {
     "follow_up": "follow_up: say ONE short question that digs into something specific they said, or into a key point they skipped.",
     "clarify": "clarify: say briefly that you did not follow, and ask them to say it again more simply.",
-    "next_topic": "next_topic: say ONE short natural reaction to their answer, under 12 words, with no question. The next question is added for you.",
+    "next_topic": "next_topic: say ONE short natural reaction to what they said, at most 10 words, as a statement and never a question, for example: That makes sense, thank you. The next question is added for you.",
 }
 
 
@@ -185,7 +185,7 @@ def build_turn_graph(llm: LLM):
         if action == "next_topic":
             reaction = _clean_reaction(say) if say else None
             if not reaction:
-                flags.append("template_reaction")
+                flags.append("template_reaction:" + say[:50].replace(chr(10), " "))
                 reaction = _ack(seed_n)
             final = f"{reaction} {s['topics'][s['target_idx']]['question']}"
         elif action == "wrap_up":
