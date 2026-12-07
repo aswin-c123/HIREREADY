@@ -7,11 +7,15 @@ import { api, ApiError } from "@/lib/api";
 import { type Status, uploadResume } from "@/lib/interview";
 import { useApi } from "@/lib/useApi";
 
-export function Setup() {
+export function Setup({ check }: { check?: string }) {
+  // coming from the resume review: fill in that job and the new resume
+  const from = useApi<{ role: string; jd_text: string; preview: { text: string } }>(check ? `/resume/checks/${encodeURIComponent(check)}` : null);
   const router = useRouter();
   const status = useApi<Status>("/interviews/status");
-  const [jd, setJd] = useState("");
-  const [resume, setResume] = useState("");
+  const [typedJd, setJd] = useState<string | null>(null);
+  const [typedResume, setResume] = useState<string | null>(null);
+  const jd = typedJd ?? (from.data ? `${from.data.role}\n${from.data.jd_text}` : "");
+  const resume = typedResume ?? from.data?.preview.text ?? "";
   const [file, setFile] = useState("");
   const [kind, setKind] = useState("mixed");
   const [count, setCount] = useState(10);
@@ -23,7 +27,7 @@ export function Setup() {
   const [fileErr, setFileErr] = useState("");
   const input = useRef<HTMLInputElement>(null);
 
-  if (!status.data && !status.error) return <Loading label="Checking the interviewer" />;
+  if ((!status.data && !status.error) || (check && !from.data && !from.error)) return <Loading label="Checking the interviewer" />;
   const st = status.data;
   const offline = status.error !== null || st?.interviewer === "offline";
   const voiceOk = !!st?.voice;
@@ -68,6 +72,7 @@ export function Setup() {
         <h1 style={{ fontSize: 28 }}>New mock interview</h1>
         <p className="muted">The interviewer asks from the job description and from your resume.</p>
       </div>
+      {from.data && <p className="card" style={{ padding: 16 }}>Filled in from your resume review for {from.data.role}. Check it before you start.</p>}
       {offline && <p className="card" role="alert" style={{ padding: 16 }}>The interviewer is not available right now. You can fill this in, but you cannot start until it is back.</p>}
 
       <div className="field">

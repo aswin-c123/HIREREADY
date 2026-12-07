@@ -211,6 +211,7 @@ def test_the_summary_is_made_of_the_persons_own_facts(doc, wanted):
     assert "Solved 150+ coding problems" in text and "Senior" not in text
     assert set(score.NUMBER.findall(text)) <= set(score.NUMBER.findall(RESUME))
     assert set(keywords.find(text)) <= set(keywords.find(RESUME))
+    assert "Django" in text and "Docker" not in text  # the resume only says Docker was explored
 
 
 def test_years_of_experience_are_kept():

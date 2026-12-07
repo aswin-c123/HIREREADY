@@ -36,6 +36,7 @@ _PLAIN_WORDS = {"Query optimization", "API design", "Database design", "Debuggin
 _HUMBLE = [(r"(?i)^(explor|learn|stud|familiar)", {"investigated", "evaluated", "researched", "prototyped", "studied", "explored"}),
            (r"(?i)^(assist|help|support|participat|involv)", {"supported", "contributed", "assisted", "collaborated"}),
            (r"(?i)^work(ed)? with", {"collaborated", "partnered", "worked"})]
+_ONLY_LOOKED = re.compile(r"(?i)\b(explor(ed|ing)|learn(ed|t|ing)|stud(ied|ying)|familiar|investigated|basics of|introduction to)\b")
 _FIRST_PERSON = re.compile(r"(?i)(?<![\w-])(i|i'm|i've|my|me|we|our)(?![\w-])")
 # parts of almost any software project: a suggested project may use them without the job naming them
 _GENERIC = {"Unit testing", "Debugging", "API design", "REST APIs", "Git", "Monitoring", "Concurrency", "Authentication"}
@@ -229,6 +230,13 @@ def _in_sentence(name: str) -> str:
     return name[0].lower() + name[1:] if plain and not name[:2].isupper() else name
 
 
+def _worked_with(doc: dict) -> set[str]:
+    """Skills a heading or a line shows in use. "Explored Docker" is not work with Docker."""
+    parts = [h for s in score.work_sections(doc) for e in s["entries"] for h in e["head"]]
+    parts += [c for b in score.bullets(doc) for c in b["text"].split(";") if not _ONLY_LOOKED.search(c)]
+    return set(keywords.find("\n".join(parts)))
+
+
 def summary_text(doc: dict, wanted: list[dict], role: str) -> str:
     """Three sentences from the resume itself: who they are and the role they want, their own strongest sentence
     (one with a number), and the job's tools their work already shows."""
@@ -258,7 +266,8 @@ def summary_text(doc: dict, wanted: list[dict], role: str) -> str:
         shown = [b["text"] for b in score.bullets(doc) if score.NUMBER.search(b["text"]) and score.strong_opening(b["text"])]
         best = shown[0] if shown else ""
     said = set(keywords.find(lead + " " + best))
-    have = [k["name"] for k in score.keyword_states(doc, wanted) if k["state"] == "found" and k["category"] != keywords.SOFT and k["name"] not in said][:4]
+    used = _worked_with(doc)
+    have = [k["name"] for k in score.keyword_states(doc, wanted) if k["name"] in used and k["category"] != keywords.SOFT and k["name"] not in said][:4]
     tools = ""
     if have:
         names = [_in_sentence(n) for n in have]

@@ -148,12 +148,18 @@ func (h *Handlers) Get(c *gin.Context) {
 
 	dsaActive := totals.Solved > 0 || len(recent) > 0
 	aptScore := ModuleScore(int(acc.Correct), int(acc.Answered))
+	// the latest resume check; an estimate for one job, so it stays out of the readiness average
+	atsTile := module{Key: "ats", Label: "ATS score", Status: "not_started", Href: "/resume"}
+	if checks, err := h.Q.CheckList(c, uid); err == nil && len(checks) > 0 {
+		atsTile.Status, atsTile.Value = "active", itoa(int(checks[0].ScoreNow))+" of 100"
+		atsTile.Sub, atsTile.Href = "Estimate, latest check", "/resume/"+checks[0].ID.String()
+	}
 	modules := []module{
 		practiceModule("aptitude", "Aptitude", "/aptitude", acc.Answered, aptScore),
 		practiceModule("core_cs", "Core CS", "/core-cs", csAcc.Answered, ModuleScore(int(csAcc.Correct), int(csAcc.Answered))),
 		{Key: "dsa", Label: "DSA", Status: "active", Value: itoa(int(totals.Solved)) + " of " + itoa(int(totals.Total)), Sub: "Problems solved", Href: "/dsa"},
 		{Key: "arena", Label: "Arena rating", Status: "not_started", Href: "/arena"},
-		{Key: "ats", Label: "ATS score", Status: "not_started", Href: "/resume"},
+		atsTile,
 		{Key: "interview", Label: "Interviews", Status: "not_started", Href: "/interview"},
 	}
 

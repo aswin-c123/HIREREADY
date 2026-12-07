@@ -121,7 +121,7 @@ export function Dashboard() {
               <div className={`num ${m.status === "active" ? "" : "muted"}`} style={{ fontSize: m.status === "active" ? 28 : 20, fontWeight: 500, margin: "4px 0", minHeight: 42, display: "flex", alignItems: "center" }}>
                 {m.status === "active" ? m.value : "Not started"}
               </div>
-              <div className="muted" style={{ fontSize: 13 }}>{m.status === "active" ? m.sub : "Opens in a later release"}</div>
+              <div className="muted" style={{ fontSize: 13 }}>{m.status === "active" ? m.sub : m.key === "arena" ? "Opens in a later release" : "Nothing yet"}</div>
             </>
           );
           const style = { display: "block", padding: 20, borderRight: "1px solid var(--color-rule)" } as const;

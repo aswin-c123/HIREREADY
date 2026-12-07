@@ -156,3 +156,25 @@ button.tag { font: inherit; font-size: 13px; background: none; cursor: pointer; 
   *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
   .spinner { animation: none; border-right-color: currentColor; opacity: .6; }
 }
+
+/* Resume review */
+.drop { display: flex; flex-direction: column; gap: 12px; padding: 20px; border: 1.5px dashed var(--color-rule-2); border-radius: var(--radius-card); transition: border-color var(--dur-micro) var(--ease-out); }
+.drop.over { border-color: var(--color-accent); }
+.drop.done { border-style: solid; border-color: var(--color-success); }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--color-rule-2); font-size: 13px; color: var(--color-ink-2); white-space: nowrap; }
+.badge.new { border-color: var(--color-accent); color: var(--color-accent); }
+.badge.same { border-color: var(--color-success); color: var(--color-success); }
+.badge.miss { border-color: var(--color-error); color: var(--color-error); }
+.tick { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 12px; border-radius: var(--radius-control); border: 1px solid var(--color-rule-2); background: var(--color-paper); color: var(--color-ink); font: inherit; text-align: left; cursor: pointer; transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out); }
+.tick:hover { background: var(--color-paper-3); }
+.tick:active { transform: translateY(1px); }
+.tick.sel { border-color: var(--color-accent); background: var(--color-paper-3); }
+.tick .ob { width: 22px; height: 22px; }
+.score { font: 500 48px var(--font-mono); line-height: 1; font-variant-numeric: tabular-nums; }
+.doc { background: var(--color-deep); border: 1px solid var(--color-rule); border-radius: var(--radius-card); padding: 24px; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.doc h3 { font-size: 14px; font-weight: 600; border-bottom: 1px solid var(--color-rule-2); margin: 16px 0 8px; padding-bottom: 4px; }
+.doc ul { margin: 0; padding-left: 20px; list-style: disc; }
+.doc .add { background: color-mix(in oklab, var(--color-accent) 18%, transparent); border-radius: 4px; padding: 0 4px; }
+.doc .edit { display: inline-block; vertical-align: top; font: inherit; color: inherit; text-align: left; background: none; border: 0; padding: 0; cursor: text; border-radius: 4px; }
+.doc .edit:hover { background: var(--color-paper-3); }
+.doc textarea { width: 100%; font: inherit; }
