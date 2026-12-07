@@ -56,6 +56,7 @@ function Card({ s, choices, change }: { s: Suggestion; choices: Choices; change:
       {s.entry_label && <div className="ink2" style={{ fontSize: 13 }}>{s.type === "bullet" ? "A new line for" : "In"} {s.entry_label}</div>}
       {s.old && <div className="muted" style={{ fontSize: 13 }}>Your line: {s.old}</div>}
       <div>{s.text}</div>
+      {s.why && <div className="ink2" style={{ fontSize: 13 }}>{s.why}</div>}
       {on && s.options && s.options.length > 1 && (
         <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 13 }}>
           <span className="ink2">Add it under</span>
@@ -198,7 +199,7 @@ export function Improve({ id }: { id: string }) {
           <Group title="Projects" items={inSection("projects")} choices={choices} change={change} />
           <Skills items={of("skill")} choices={choices} change={change} />
           <Project ideas={of("project")} choices={choices} change={change} />
-          <Group title="Order" items={of("order")} choices={choices} change={change} />
+          <Group title="Spelling and order" items={[...of("words"), ...of("order")]} choices={choices} change={change} />
         </div>
         <aside style={{ flex: "1 1 360px", minWidth: 0, display: "flex", flexDirection: "column", gap: 16 }}>
           <section className="card" aria-label="Match estimate with your ticks" style={{ padding: 24 }}>

@@ -84,7 +84,7 @@ def _alternatives(line: str, hits: list[tuple[int, int, str]]) -> list[list[str]
 
 
 def job_keywords(jd_text: str, title: str = "") -> list[dict]:
-    """[{"name", "category", "required", "weight", "group"}] in order of importance."""
+    """[{"name", "category", "required", "weight", "group", "said"}] in order of importance. "said" is how the job wrote it."""
     info: dict[str, dict] = {}
     group_of: dict[str, int] = {}
     optional_block = noise_block = False
@@ -108,8 +108,9 @@ def job_keywords(jd_text: str, title: str = "") -> list[dict]:
             gid = len(set(group_of.values())) + 1
             for name in group:
                 group_of.setdefault(name, gid)
-        for _, _, name in hits:
-            e = info.setdefault(name, {"count": 0, "required": False, "strong": False, "title": False})
+        for start, end, name in hits:
+            e = info.setdefault(name, {"count": 0, "required": False, "strong": False, "title": False, "said": set()})
+            e["said"].add(line[start:end])
             e["count"] += 1
             e["required"] = e["required"] or not optional
             e["strong"] = e["strong"] or (strong and not optional)
@@ -123,6 +124,7 @@ def job_keywords(jd_text: str, title: str = "") -> list[dict]:
             weight = 1.0
         else:
             weight = 2.0 + (1.0 if e["strong"] or e["title"] or e["count"] >= 3 else 0.0)
-        out.append({"name": name, "category": t.category, "required": e["required"], "weight": weight, "group": group_of.get(name, 0)})
+        out.append({"name": name, "category": t.category, "required": e["required"], "weight": weight, "group": group_of.get(name, 0),
+                    "said": sorted(e["said"])})
     out.sort(key=lambda k: (k["category"] == SOFT, -k["weight"]))
     return out

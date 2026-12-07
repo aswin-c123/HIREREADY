@@ -65,7 +65,7 @@ def analyze(req: AnalyzeReq) -> Response:
     result = score.score(req.doc, wanted, role)
     items = suggest.static_suggestions(req.doc, wanted, role)
     return JSONResponse({"role": role, "keywords": wanted, "score": result, "advice": score.advice(req.doc, result), "suggestions": items,
-                         "units": suggest.units(req.doc), "ceiling": suggest.ceiling(req.doc, wanted, role, items)})
+                         "units": suggest.units(req.doc, wanted), "ceiling": suggest.ceiling(req.doc, wanted, role, items)})
 
 
 class WriteReq(BaseModel):

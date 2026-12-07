@@ -7,7 +7,7 @@ import pytest
 
 from brain.extract import extract_resume
 from brain.llm import LLMError, Trace
-from brain.resume import keywords, render, score, suggest
+from brain.resume import keywords, render, score, suggest, wording
 from brain.resume.parse import doc_lines, lost_words, parse
 
 # the traits that broke real files: the name fused with the city, private-use bullet symbols, wrapped lines
@@ -267,6 +267,50 @@ def test_a_model_that_is_down_is_reported():
     d = weak_doc()
     out = asyncio.run(suggest.write_unit(Writer(LLMError("down")), d["sections"][0]["entries"][0]["id"], d, [], ROLE))
     assert out["failed"] and out["suggestions"] == []
+
+
+# ---------------------------------------------------------------------------------------------- the job's own words
+def words_of(job, title="Developer"):
+    return keywords.job_keywords(job, title)
+
+
+def test_skills_are_spelled_as_the_job_spells_them():
+    want = words_of("Requirements: Golang, RESTful APIs, Postgres, React.js, version control, large language models.")
+    assert wording.spell("Built REST APIs in Go on PostgreSQL.", want) == ("Built RESTful APIs in Golang on Postgres.", ["RESTful APIs", "Golang", "Postgres"])
+    # a different thing is never swapped in, nor a spelling put inside another name
+    for text in ("Used Git and React Native daily.", "Built an LLM-integrated app.", "We go to market."):
+        assert wording.spell(text, want) == (text, [])
+    # the job writes it both ways, so the resume's way already matches
+    assert wording.spell("Wrote services in Go.", words_of("Golang Developer. We use Go daily."))[1] == []
+
+
+def test_listed_skills_and_lines_take_the_jobs_spelling_without_changing_the_score():
+    d = parse("A B\na@example.com\nSKILLS\nBackend: REST APIs, Django\nEXPERIENCE\nIntern | Acme\n• Developed REST APIs in Django for orders.\n")
+    want = words_of("Requirements: RESTful APIs, Django.")
+    items = suggest.static_suggestions(d, want, "Developer")
+    listed = next(s for s in items if s["type"] == "words")
+    unit = suggest.units(d, want)[1]
+    line = asyncio.run(suggest.write_unit(Writer(), unit, d, want, "Developer"))["suggestions"][0]  # no model call needed
+    assert line["text"] == "Developed RESTful APIs in Django for orders." and "RESTful APIs" in line["why"]
+    got = suggest.preview(d, want, "Developer", [*items, line], {"on": {listed["id"]: [], line["id"]: []}})
+    assert next(s for s in got["doc"]["sections"] if s["key"] == "skills")["groups"][0]["items"] == ["RESTful APIs", "Django"]
+    assert got["score"]["parts"][0] == score.score(d, want, "Developer")["parts"][0]
+    both = parse("A B\na@example.com\nSKILLS\nBackend: REST APIs, RESTful APIs\n")
+    assert not [s for s in suggest.static_suggestions(both, want, "Developer") if s["type"] == "words"]
+
+
+def test_the_model_must_answer_every_line_it_is_asked_about():
+    class Shapes(Writer):
+        async def chat_json(self, name, messages, schema, **kw):
+            rows = schema["properties"]["lines"]
+            self.shapes.append((rows["minItems"], rows["maxItems"]))
+            return await super().chat_json(name, messages, schema, **kw)
+
+    d = weak_doc()
+    llm = Shapes([{"n": 2, "text": "Resolved 12 bugs in the login page."}], [])
+    llm.shapes = []
+    asyncio.run(suggest.write_unit(llm, d["sections"][0]["entries"][0]["id"], d, [], ROLE))
+    assert llm.shapes == [(2, 2), (1, 1)]
 
 
 # ---------------------------------------------------------------------------------------------- the files

@@ -19,6 +19,7 @@ from ..textutil import content_words
 from . import keywords, score
 from .parse import doc_lines
 from .verbs import STRONG_VERBS, WEAK
+from .wording import spell
 
 BLANK = re.compile(r"\[([^\]\[]{2,60})\]")
 MAX_NEW_BULLETS = 6
@@ -84,14 +85,23 @@ def static_suggestions(doc: dict, wanted: list[dict], role: str) -> list[dict]:
     out: list[dict] = [{"id": "order", "type": "order", "kind": "same", "section": "order", "text": "Put the skills and projects this job cares about first."}]
     missing = [k for k in states if k["state"] == "missing" and k["category"] != keywords.SOFT]
     for i, k in enumerate(missing):
-        out.append({"id": f"s{i}", "type": "skill", "kind": "new", "section": "skills", "keyword": k["name"], "category": k["category"],
-                    "required": k["required"], "text": f"Add {k['name']} to your skills."})
+        name = spell(k["name"], wanted)[0]
+        out.append({"id": f"s{i}", "type": "skill", "kind": "new", "section": "skills", "keyword": name, "category": k["category"],
+                    "required": k["required"], "text": f"Add {name} to your skills."})
+    # skills already listed, spelled the way the job spells them
+    items = [(g["id"], item) for s in doc["sections"] if s["key"] == "skills" for g in s["groups"] for item in g["items"]]
+    listed = {item.lower() for _, item in items}
+    changes = [{"group": group, "old": item, "new": spell(item, wanted)[0]} for group, item in items
+               if spell(item, wanted)[1] and spell(item, wanted)[0].lower() not in listed]  # never the same skill twice
+    if changes:
+        out.append({"id": "words", "type": "words", "kind": "same", "section": "skills", "changes": changes,
+                    "text": "Write your listed skills the way this job does: " + ", ".join(f"{c['old']} as {c['new']}" for c in changes) + "."})
     # a written line for the skills that no line shows yet, attached to the work it fits best
     entries = _work_entries(doc)
     used: dict[str, int] = {}
     n = 0
     for k in sorted((k for k in states if k["state"] in ("missing", "listed") and k["category"] != keywords.SOFT), key=lambda k: (-k["weight"], k["state"] != "listed")):
-        text = bullet_bank().get(k["name"])
+        text = spell(bullet_bank().get(k["name"], ""), wanted)[0]
         if not text or k["name"] in _NOT_A_LINE or not entries or n >= MAX_NEW_BULLETS:
             continue
 
@@ -153,7 +163,7 @@ def project_ideas(doc: dict, wanted: list[dict], role: str, limit: int = 3) -> l
         for raw in bp["bullets"]:
             text = raw.replace("{lang}", lang).replace("{framework}", framework).replace("{db}", db).replace("{tool}", tool)
             if set(keywords.find(text)) <= mine:
-                lines.append(text)
+                lines.append(spell(text, wanted)[0])
         if len(lines) < 3:
             continue
 
@@ -168,15 +178,19 @@ def project_ideas(doc: dict, wanted: list[dict], role: str, limit: int = 3) -> l
         if not fit and len(covered) < 3:
             continue
         tech = list(dict.fromkeys([x for x in (lang, framework, db) if x] + [n for n in keywords.find("\n".join(lines)) if keywords.terms()[n].category != "Computer science"]))[:6]
+        tech = [spell(x, wanted)[0] for x in tech]
         ranked.append((value, {"id": f"p-{bp['id']}", "type": "project", "kind": "new", "section": "projects", "name": bp["name"], "about": bp["about"],
                                "tech": tech, "bullets": lines, "steps": bp["steps"], "covers": covered, "blanks": [b for t in lines for b in BLANK.findall(t)]}))
     ranked.sort(key=lambda x: -x[0])
     return [p for _, p in ranked[:limit]]
 
 
-def units(doc: dict) -> list[str]:
-    """The parts the model writes, one call each: the summary, then every job or project with lines to improve."""
-    return ["summary"] + [e["id"] for _, e in _work_entries(doc) if any(_needs_work(b["text"]) for b in e["bullets"])]
+def units(doc: dict, wanted: list[dict]) -> list[str]:
+    """The parts written one at a time: the summary, then every job or project with a line to improve or to fit the job."""
+    def has(text: str) -> bool:
+        return _needs_work(text) or bool(spell(text, wanted)[1])
+
+    return ["summary"] + [e["id"] for _, e in _work_entries(doc) if any(has(b["text"]) for b in e["bullets"])]
 
 
 def _needs_work(text: str) -> bool:
@@ -301,7 +315,7 @@ async def write_unit(llm: LLM, unit: str, doc: dict, wanted: list[dict], role: s
     traces: list[dict] = []
     if unit == "summary":
         old = next((x["text"] for x in doc["sections"] if x["key"] == "summary"), "")
-        text = summary_text(doc, wanted, role)
+        text = spell(summary_text(doc, wanted, role), wanted)[0]
         return {"suggestions": [{"id": "summary", "type": "summary", "kind": "same", "section": "summary", "old": old, "text": text}], "trace": [], "failed": False}
 
     found = next(((kind, e) for kind, e in _work_entries(doc) if e["id"] == unit), None)
@@ -310,21 +324,19 @@ async def write_unit(llm: LLM, unit: str, doc: dict, wanted: list[dict], role: s
     kind, entry = found
     heading = " ".join(entry["head"])
 
-    def suggestion(b: dict, text: str, source: str) -> dict:
-        return {"id": f"r-{b['id']}", "type": "rewrite", "kind": "same", "section": kind, "entry": entry["id"], "entry_label": _label(entry),
-                "bullet": b["id"], "old": b["text"], "text": text, "source": source}
-
-    out, lines = [], []
-    for b in [b for b in entry["bullets"] if _needs_work(b["text"])]:
-        fixed = fix_opening(b["text"])
-        if fixed and len(fixed.split()) <= 30 and not _FIRST_PERSON.search(fixed):
-            out.append(suggestion(b, fixed, "rule"))
-        else:
-            lines.append(b)
+    done: dict[str, tuple[str, str, str]] = {}  # line id -> new text, who wrote it, why it is better
+    lines = []  # the weak lines no rule can fix, for the model
+    for b in entry["bullets"]:
+        if _needs_work(b["text"]):
+            fixed = fix_opening(b["text"])
+            if fixed and len(fixed.split()) <= 30 and not _FIRST_PERSON.search(fixed):
+                done[b["id"]] = (fixed, "rule", "A stronger opening")
+            else:
+                lines.append(b)
     lines = lines[:6]
     failed = False
     if lines:
-        schema = {"type": "object", "properties": {"lines": {"type": "array", "maxItems": len(lines), "items": {
+        schema = {"type": "object", "properties": {"lines": {"type": "array", "items": {
             "type": "object", "properties": {"n": {"type": "integer"}, "text": {"type": "string"}}, "required": ["n", "text"]}}}, "required": ["lines"]}
         good: dict[int, str] = {}
         why: dict[int, str] = {}
@@ -333,8 +345,9 @@ async def write_unit(llm: LLM, unit: str, doc: dict, wanted: list[dict], role: s
             user = f"HEADING: {heading}\n" + "\n".join(
                 f"{n + 1}. {lines[i]['text']}" + (f"\n   (your last version was refused: {why[i]})" if i in why else "") for n, i in enumerate(todo))
             try:
+                schema["properties"]["lines"].update(minItems=len(todo), maxItems=len(todo))  # or the model may answer with no lines
                 data, t = await llm.chat_json("resume_rewrite", [{"role": "system", "content": _REWRITE_SYSTEM.format(role=role)}, {"role": "user", "content": user}],
-                                              schema, temperature=0.2 + 0.3 * attempt, max_tokens=80 * len(lines) + 60)
+                                              schema, temperature=0.2 + 0.3 * attempt, max_tokens=80 * len(todo) + 60)
                 traces.append(t.as_dict())
             except LLMError as e:
                 failed = True
@@ -352,7 +365,18 @@ async def write_unit(llm: LLM, unit: str, doc: dict, wanted: list[dict], role: s
                     why[i] = refused
             if len(good) == len(lines):
                 break
-        out.extend(suggestion(lines[i], good[i], "model") for i in sorted(good))
+        for i, text in good.items():
+            done[lines[i]["id"]] = (text, "model", "A clearer line")
+
+    out = []
+    for b in entry["bullets"]:
+        text, source, reason = done.get(b["id"], (b["text"], "rule", ""))
+        text, used = spell(text, wanted)  # one suggestion per line: the job's spelling goes on top of any rewording
+        if text == b["text"]:
+            continue
+        reason = ". ".join(x for x in (reason, "The job's spelling: " + ", ".join(used) if used else "") if x)
+        out.append({"id": f"r-{b['id']}", "type": "rewrite", "kind": "same", "section": kind, "entry": entry["id"], "entry_label": _label(entry),
+                    "bullet": b["id"], "old": b["text"], "text": text, "source": source, "why": reason})
     return {"suggestions": out, "trace": traces, "failed": failed}
 
 
@@ -406,6 +430,13 @@ def apply(doc: dict, wanted: list[dict], suggestions: list[dict], choices: dict)
             where = (choices.get("entry") or {}).get(sid)
             by_entry.get(where if where in by_entry else sug["entry"])["bullets"].append({"id": sid, "text": text})
             changed.append(sid)
+        elif kind == "words":
+            groups = {g["id"]: g for s in d["sections"] if s["key"] == "skills" for g in s["groups"]}
+            for c in sug["changes"]:
+                items = groups.get(c["group"], {}).get("items", [])
+                if c["old"] in items:
+                    items[items.index(c["old"])] = c["new"]
+                    changed.append(f"{c['group']}:{c['new']}")
         elif kind == "skill":
             skills = _section(d, "skills", "Skills", {"groups": []}, ("summary",))
             pattern = _GROUP_WORDS.get(sug["category"], re.escape(sug["category"]))

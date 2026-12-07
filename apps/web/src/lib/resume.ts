@@ -18,11 +18,12 @@ export type Advice = { title: string; text: string };
 
 export type Suggestion = {
   id: string;
-  type: "order" | "skill" | "bullet" | "project" | "summary" | "rewrite";
+  type: "order" | "words" | "skill" | "bullet" | "project" | "summary" | "rewrite";
   kind: "same" | "new";
   section: string;
   text: string;
   old?: string;
+  why?: string;
   keyword?: string;
   entry?: string;
   entry_label?: string;

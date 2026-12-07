@@ -32,6 +32,10 @@ The Improve page also shows how high the score would go if every suggestion were
 
 - **Same facts, better words**: a rewording is shown only if code finds the same numbers and skills, no new claims, and
   no upgrade of the verb ("Explored" never becomes "Built"). The summary is put together from the person's own sentences.
+- **The job's spelling** (`wording.py`): where the resume writes a skill differently from the job ("Golang" for "Go",
+  "REST APIs" for "RESTful APIs"), bullets and listed skills take the job's form. Only true equivalents are swapped.
+  This does not move the score, which already counts both forms; it is for screeners that match exact text.
+  Word order is left alone: in trials the local model changed the meaning when asked to move a skill forward.
 - **New: not in your resume**: skills, lines and projects come from hand-written banks (`bullets.yaml`, `projects.yaml`).
   They are added only when ticked as true. A project can be added as "In progress", which drops its result lines.
 - Blanks such as `[percent]` are filled by the person. The server refuses a download while one is empty.

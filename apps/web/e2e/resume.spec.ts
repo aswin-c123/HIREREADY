@@ -120,3 +120,35 @@ test("a resume file that cannot be read offers pasting instead", async ({ page }
   await page.getByRole("button", { name: "Use this text" }).click();
   await expect(page.getByText("Found:")).toBeVisible();
 });
+
+test("a skill spelled unlike the job's can take the job's spelling", async ({ page }) => {
+  await register(page, "rs-words");
+  await page.goto("/resume");
+  await page.getByRole("button", { name: "Paste the text instead" }).click();
+  await page.getByLabel("Resume text").fill(`Asha Verma
+asha@example.com
+SKILLS
+Backend: REST APIs, Django, MySQL
+EXPERIENCE
+Intern | Acme | 2025
+- Developed REST APIs in Django for the order and billing screens of a small shop.
+- Wrote MySQL queries for the daily sales report that the store managers read.`);
+  await page.getByRole("button", { name: "Use this text" }).click();
+  await page.getByLabel("Job title").fill("Backend Developer");
+  await page.getByLabel("Job description").fill("Requirements: RESTful APIs, Django, MySQL.");
+  await page.getByRole("button", { name: "Check my resume" }).click();
+  await page.getByRole("link", { name: "Improve my resume" }).click();
+  await expect(page.getByText("Writing suggestions")).toBeHidden({ timeout: 150_000 });
+  await expect(page.getByText("The job's spelling: RESTful APIs")).toBeVisible();
+
+  const preview = page.getByRole("region", { name: "Resume preview" });
+  const card = page.getByRole("region", { name: "Spelling and order" });
+  await expect(card).toContainText("REST APIs as RESTful APIs");
+  await card.getByRole("button", { name: "Use this wording" }).click();
+  await expect(preview).toContainText("RESTful APIs, Django, MySQL");
+
+  await page.getByRole("button", { name: "Review and download" }).click();
+  const wait = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Download PDF" }).click();
+  expect((await readFile(await (await wait).path())).subarray(0, 5).toString()).toBe("%PDF-");
+});
