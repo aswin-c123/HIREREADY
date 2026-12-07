@@ -95,6 +95,6 @@ Database tests need a scratch database and are skipped without one.
 
 | Content | Source | Licence |
 |---|---|---|
-| Aptitude questions | MathQA and AQuA-RAT, kept only where both agree and the formula reproduces the answer | AQuA-RAT Apache-2.0; MathQA research dataset |
+| Aptitude questions | MathQA and AQuA-RAT, kept only where both agree and the formula reproduces the answer | Apache-2.0 (MathQA as stated on its Hugging Face card) |
 | Core CS questions | [CS-Bench](https://huggingface.co/datasets/CS-Bench/CS-Bench) | **CC BY-NC 4.0, non-commercial use only** |
 | Concept notes | Wikipedia opening paragraphs | CC BY-SA 4.0 |
