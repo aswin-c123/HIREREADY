@@ -57,7 +57,9 @@ export function Download({ id }: { id: string }) {
           <section className="card" style={{ padding: 24 }}>
             <h2 style={{ fontSize: 17, marginBottom: 8 }}>Next step</h2>
             <p className="ink2" style={{ fontSize: 14, marginBottom: 12 }}>Practise answering questions about what you added.</p>
-            <Link href={`/interview/new?check=${id}`} className="btn" aria-disabled={missing > 0}>Start a mock interview with this resume</Link>
+            {missing > 0 || saving
+              ? <button type="button" className="btn" disabled>Start a mock interview with this resume</button>
+              : <Link href={`/interview/new?check=${id}`} className="btn">Start a mock interview with this resume</Link>}
           </section>
         </aside>
       </div>

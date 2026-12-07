@@ -20,7 +20,7 @@
 "MongoDB": "Modelled the data in MongoDB around the read patterns and added indexes for the busiest queries."
 "Query optimization": "Profiled slow queries and added indexes, reducing the slowest request from [before] to [after]."
 "Database design": "Designed a normalised database schema with constraints that keep records consistent."
-"Database internals": "Studied and applied storage internals (write-ahead logging, B-trees and compaction) in [what you built]."
+"Database internals": "Applied storage internals (write-ahead logging, B-trees and compaction) in [what you built]."
 "Time series": "Stored and queried time-series data, partitioned by time so recent ranges stay fast across [number of points] points."
 "Compression": "Compressed stored data with [method], reducing its size by [percent]."
 "REST APIs": "Designed REST APIs with validation, clear status codes and pagination, serving [number] endpoints."
