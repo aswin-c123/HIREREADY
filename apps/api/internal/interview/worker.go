@@ -32,17 +32,9 @@ func (w *Worker) Run(ctx context.Context) {
 // RunOnce runs one due job and reports whether there was one. A turn being generated has priority on the GPU,
 // so while one is in flight nothing is started.
 func (w *Worker) RunOnce(ctx context.Context) bool {
-	if w.H.inflight.Load() > 0 {
-		sleep(ctx, 250*time.Millisecond)
+	if wait := w.H.BusyFor(ctx); wait > 0 {
+		sleep(ctx, wait)
 		return true
-	}
-	// While someone is being interviewed, the model stays free for about 15 seconds after each reply. That is when the
-	// next answer is most likely to arrive, and a grading job started then would make the interviewer wait.
-	if since := time.Since(time.Unix(0, w.H.lastTurn.Load())); since < 15*time.Second {
-		if n, err := w.H.Q.InterviewCountActive(ctx); err == nil && n > 0 {
-			sleep(ctx, 500*time.Millisecond)
-			return true
-		}
 	}
 	job, err := w.H.Q.JobClaim(ctx)
 	if err != nil {
@@ -53,6 +45,22 @@ func (w *Worker) RunOnce(ctx context.Context) bool {
 	}
 	w.handle(ctx, job)
 	return true
+}
+
+// BusyFor says how long background work should hold back for a live interview, or 0 when the model is free.
+// Other modules that use the same model ask this too.
+func (h *Handlers) BusyFor(ctx context.Context) time.Duration {
+	if h.inflight.Load() > 0 {
+		return 250 * time.Millisecond
+	}
+	// While someone is being interviewed, the model stays free for about 15 seconds after each reply. That is when the
+	// next answer is most likely to arrive, and a job started then would make the interviewer wait.
+	if since := time.Since(time.Unix(0, h.lastTurn.Load())); since < 15*time.Second {
+		if n, err := h.Q.InterviewCountActive(ctx); err == nil && n > 0 {
+			return 500 * time.Millisecond
+		}
+	}
+	return 0
 }
 
 func sleep(ctx context.Context, d time.Duration) {

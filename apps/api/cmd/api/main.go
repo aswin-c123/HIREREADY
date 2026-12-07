@@ -22,6 +22,7 @@ import (
 	"hireready/api/internal/exam"
 	"hireready/api/internal/httpx"
 	"hireready/api/internal/interview"
+	"hireready/api/internal/resume"
 	"hireready/api/internal/runnerclient"
 )
 
@@ -63,6 +64,10 @@ func main() {
 		VoiceAvailable: interview.VoiceChecker(cfg.VoiceURL)}
 	go (&interview.Worker{H: ivH}).Run(ctx)
 	go ivH.RunSweeper(ctx)
+
+	// Resume review shares the brain, and its writing waits while someone is being interviewed.
+	rsH := &resume.Handlers{Q: q, Brain: ivH.Brain, Busy: ivH.BusyFor}
+	go rsH.Run(ctx)
 
 	if os.Getenv("GIN_MODE") == "" {
 		gin.SetMode(gin.ReleaseMode)
@@ -131,6 +136,8 @@ func main() {
 	api.POST("/interviews/:id/end", ivH.End)
 	api.GET("/interviews/:id/report", ivH.Report)
 	api.DELETE("/interviews/:id", ivH.Delete)
+
+	rsH.Register(api)
 
 	srv := &http.Server{Addr: cfg.Addr, Handler: r, ReadHeaderTimeout: 5 * time.Second}
 	go func() {

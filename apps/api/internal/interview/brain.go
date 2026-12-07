@@ -174,31 +174,74 @@ func (b *Brain) newReq(ctx context.Context, path string, body io.Reader, ctype s
 	return req, nil
 }
 
-func (b *Brain) postJSON(ctx context.Context, path string, in, out any, timeout time.Duration) error {
+// post sends a request and returns the body. An error the brain reported on purpose comes back as *APIError.
+func (b *Brain) post(ctx context.Context, path string, body io.Reader, ctype string, timeout time.Duration) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	buf, err := json.Marshal(in)
+	req, err := b.newReq(ctx, path, body, ctype)
 	if err != nil {
-		return err
-	}
-	req, err := b.newReq(ctx, path, bytes.NewReader(buf), "application/json")
-	if err != nil {
-		return err
+		return nil, err
 	}
 	resp, err := b.http.Do(req)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer resp.Body.Close()
-	data, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	data, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	if err != nil {
+		return nil, err
+	}
 	if resp.StatusCode >= 400 {
 		var e struct {
 			Error struct{ Code, Message string } `json:"error"`
 		}
 		_ = json.Unmarshal(data, &e)
-		return &APIError{resp.StatusCode, e.Error.Code, e.Error.Message}
+		return nil, &APIError{resp.StatusCode, e.Error.Code, e.Error.Message}
+	}
+	return data, nil
+}
+
+func (b *Brain) postJSON(ctx context.Context, path string, in, out any, timeout time.Duration) error {
+	buf, err := json.Marshal(in)
+	if err != nil {
+		return err
+	}
+	data, err := b.post(ctx, path, bytes.NewReader(buf), "application/json", timeout)
+	if err != nil {
+		return err
 	}
 	return json.Unmarshal(data, out)
+}
+
+// PostJSON, PostBytes and PostFile are for other modules that use the same AI service.
+func (b *Brain) PostJSON(ctx context.Context, path string, in, out any, timeout time.Duration) error {
+	return b.postJSON(ctx, path, in, out, timeout)
+}
+
+// PostBytes sends JSON and returns whatever comes back, for a generated file.
+func (b *Brain) PostBytes(ctx context.Context, path string, in any, timeout time.Duration) ([]byte, error) {
+	buf, err := json.Marshal(in)
+	if err != nil {
+		return nil, err
+	}
+	return b.post(ctx, path, bytes.NewReader(buf), "application/json", timeout)
+}
+
+// PostFile uploads a file and reads a JSON answer.
+func (b *Brain) PostFile(ctx context.Context, path string, data []byte, out any, timeout time.Duration) error {
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	fw, err := mw.CreateFormFile("file", "resume")
+	if err != nil {
+		return err
+	}
+	_, _ = fw.Write(data)
+	_ = mw.Close()
+	body, err := b.post(ctx, path, &buf, mw.FormDataContentType(), timeout)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(body, out)
 }
 
 func (b *Brain) Plan(ctx context.Context, r PlanReq) (PlanResp, error) {

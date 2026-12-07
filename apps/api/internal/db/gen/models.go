@@ -237,6 +237,41 @@ type Problem struct {
 	UpdatedAt         time.Time       `json:"updated_at"`
 }
 
+type Resume struct {
+	ID        uuid.UUID       `json:"id"`
+	UserID    uuid.UUID       `json:"user_id"`
+	Name      string          `json:"name"`
+	File      []byte          `json:"file"`
+	Mime      string          `json:"mime"`
+	Body      string          `json:"body"`
+	Doc       json.RawMessage `json:"doc"`
+	Lost      int32           `json:"lost"`
+	CreatedAt time.Time       `json:"created_at"`
+}
+
+type ResumeCheck struct {
+	ID            uuid.UUID       `json:"id"`
+	UserID        uuid.UUID       `json:"user_id"`
+	ResumeID      uuid.UUID       `json:"resume_id"`
+	RoleTitle     string          `json:"role_title"`
+	JdText        string          `json:"jd_text"`
+	Keywords      json.RawMessage `json:"keywords"`
+	Report        json.RawMessage `json:"report"`
+	Suggestions   json.RawMessage `json:"suggestions"`
+	Pending       json.RawMessage `json:"pending"`
+	Failed        json.RawMessage `json:"failed"`
+	Units         int32           `json:"units"`
+	Status        string          `json:"status"`
+	Choices       json.RawMessage `json:"choices"`
+	ScoreOriginal int32           `json:"score_original"`
+	ScoreNow      int32           `json:"score_now"`
+	Attempts      int32           `json:"attempts"`
+	RunAfter      time.Time       `json:"run_after"`
+	LockedAt      *time.Time      `json:"locked_at"`
+	CreatedAt     time.Time       `json:"created_at"`
+	UpdatedAt     time.Time       `json:"updated_at"`
+}
+
 type Submission struct {
 	ID        uuid.UUID       `json:"id"`
 	UserID    uuid.UUID       `json:"user_id"`

@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 
 from ..extract import MAX_BYTES, ExtractError, extract_resume
 from . import keywords, render, score, suggest
-from .parse import lost_words, parse
+from .parse import doc_lines, lost_words, parse
 
 router = APIRouter(prefix="/resume")
 
@@ -98,7 +98,8 @@ class PreviewReq(BaseModel):
 @router.post("/preview")
 def preview(req: PreviewReq) -> Response:
     out = suggest.preview(req.doc, req.keywords, req.role, req.suggestions, req.choices)
-    return JSONResponse({**out, "ceiling": suggest.ceiling(req.doc, req.keywords, req.role, req.suggestions)})
+    # "text" is the new resume as plain text, for starting a mock interview with it
+    return JSONResponse({**out, "text": "\n".join(doc_lines(out["doc"])), "ceiling": suggest.ceiling(req.doc, req.keywords, req.role, req.suggestions)})
 
 
 class RenderReq(BaseModel):
