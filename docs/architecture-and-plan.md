@@ -1,5 +1,10 @@
 # Interview Prep Platform — Requirements, Architecture & Plan
 
+> **This is the original plan, kept for history. It is not a description of the system.** For what was built, read
+> [architecture.md](architecture.md). Among the differences: no WebSockets (the interview streams over server-sent
+> events), no shadcn/ui, GSAP or React Flow, migrations are applied by the API itself, resume text is read in Python,
+> there is no Tailscale link, and the 1v1 arena is not built.
+
 > **Mock interview: what was built, and where it differs from the plan below.** The module is built and described in
 > `docs/interview-module.md`. The Go API conducts the interview and keeps all state in Postgres. A stateless Python
 > service (`apps/brain`, LangGraph) does the thinking and a second one (`apps/voice`) does speech. The sections below were

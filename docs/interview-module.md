@@ -89,8 +89,8 @@ How code picks (`brain/skills.py`):
   interviews idle for 10 minutes.
 - **Model ladder**: all layers on the GPU, then Ollama's default split, then the 1.7B model. A failure is remembered and the
   best level is retried after 5 minutes; `/health` reports `degraded`.
-- **Privacy and safety**: the voice and brain services accept only a signed token (HS256, issuer and audience checked);
-  the candidate's text is always inside `<answer>` tags and treated as data.
+- **Privacy and safety**: the voice service accepts only a signed token (HS256, issuer and audience checked) and the
+  brain only the shared secret from the API; the candidate's text is always inside `<answer>` tags and treated as data.
 
 ## Departures from the agreed architecture
 
