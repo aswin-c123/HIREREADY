@@ -1,5 +1,6 @@
 # Licences checked from each package's own metadata on 2026-12-06:
 # langgraph MIT, fastapi MIT, pydantic MIT, uvicorn BSD-3, httpx BSD-3, pypdf BSD-3, python-docx MIT, python-multipart Apache-2.0, pyyaml MIT
+# reportlab BSD (writes the downloaded PDF resume; its bundled Vera fonts have their own free licence)
 fastapi>=0.115
 uvicorn[standard]>=0.30
 pydantic>=2.7
@@ -9,5 +10,6 @@ pypdf>=5.0
 python-docx>=1.1
 python-multipart>=0.0.9
 pyyaml>=6
+reportlab>=4.2
 pytest>=8
 pytest-asyncio>=0.24

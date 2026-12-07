@@ -1,0 +1,154 @@
+# Project outlines worth building for a job. Written by AI for this project; no person has reviewed them.
+# {lang} {framework} {db} are filled from the job, then the resume. A line naming a tool that neither mentions is left
+# out. A project is offered only as "I built this" or "In progress". [brackets] must be filled by the person.
+- id: timeseries-store
+  name: "Time-series storage engine"
+  roles: [systems, storage, database, backend, platform, infrastructure]
+  lang: [Go, Rust, C++, Java, Python]
+  about: "A small database that ingests timestamped readings and answers range queries."
+  bullets:
+    - "Built a time-series storage engine in {lang} with a write-ahead log, so acknowledged writes survive a crash."
+    - "Designed an on-disk layout of immutable segments with background compaction to limit write amplification."
+    - "Compressed timestamps and values with delta encoding, reducing storage size by [percent]."
+    - "Indexed segments by time range so queries read only relevant blocks, answering in [query time]."
+    - "Managed concurrent ingestion and queries safely, sustaining [points per second] points per second."
+    - "Benchmarked and profiled the write path, then removed the largest bottleneck."
+  steps: ["Append writes to a log and replay it after a crash.", "Flush to sorted segment files and merge them in the background.", "Add range queries, compression and a benchmark."]
+- id: replicated-kv
+  name: "Replicated key-value store"
+  roles: [systems, distributed, backend, platform, infrastructure]
+  lang: [Go, Java, Rust, C++, Python]
+  about: "A key-value store that keeps copies on several machines and survives one failing."
+  bullets:
+    - "Built a replicated key-value store in {lang} with leader-based replication across [number] nodes."
+    - "Recovered from node failures with heartbeats, timeouts and a new leader election, keeping data available."
+    - "Designed idempotent writes and safe retries, so clients never apply a request twice."
+    - "Served requests over gRPC with typed contracts and deadlines."
+    - "Packaged the nodes with Docker to start a cluster with one command and test failures."
+    - "Tested the cluster under load and measured [requests per second] requests per second."
+  steps: ["Build a single-node store with a log.", "Add followers and replication.", "Add failure detection, then test by stopping nodes."]
+- id: job-queue
+  name: "Background job queue"
+  roles: [backend, systems, platform, software]
+  lang: [Go, Python, Java, JavaScript, TypeScript]
+  db: [PostgreSQL, MySQL, Redis, MongoDB]
+  about: "A service that runs slow tasks later, reliably, with retries."
+  bullets:
+    - "Built a job queue in {lang} backed by {db}, with workers that claim jobs without running any twice."
+    - "Added retries with backoff and a dead-letter state, so failed work is never silently lost."
+    - "Ran workers concurrently with a bounded pool, processing [jobs per minute] jobs per minute."
+    - "Exposed REST APIs to submit, inspect and cancel jobs."
+    - "Added metrics and logs for queue depth, failures and processing time."
+    - "Wrote unit tests for retry and recovery behaviour."
+  steps: ["Store jobs and claim them with a lock.", "Add retries and recovery of stuck jobs.", "Add the API, metrics and tests."]
+- id: rest-service
+  name: "Order management API"
+  roles: [backend, api, software, full, java, python]
+  lang: [Python, Java, Go, JavaScript, TypeScript]
+  db: [PostgreSQL, MySQL, MongoDB]
+  about: "A backend service for products and orders, built the way production APIs are."
+  bullets:
+    - "Built REST APIs in {framework} for products, carts and orders with validation and consistent errors."
+    - "Designed the {db} schema with indexes and transactions so stock is never oversold."
+    - "Secured routes with JWT authentication and role checks."
+    - "Cached product reads in Redis, cutting response time from [before] to [after]."
+    - "Wrote unit and integration tests, raising coverage to [percent]."
+    - "Containerised the service with Docker and automated tests and deployment with CI/CD."
+  steps: ["Design the tables and the endpoints.", "Add login, transactions and tests.", "Add caching, Docker and a pipeline."]
+- id: realtime-chat
+  name: "Real-time team chat"
+  roles: [full, backend, frontend, web, software]
+  lang: [JavaScript, TypeScript, Python, Go, Java]
+  db: [PostgreSQL, MongoDB, MySQL]
+  about: "Chat rooms with live messages, history and presence."
+  bullets:
+    - "Built live chat with WebSockets, with message history stored in {db}."
+    - "Built the client in React with optimistic sending, reconnect handling and unread counts."
+    - "Secured accounts with authentication and checked room membership on every message."
+    - "Scaled to several server instances using Redis publish and subscribe."
+    - "Tested under load with [number] connected users and fixed the slowest path."
+  steps: ["Send and store messages in one room.", "Add accounts, rooms and history.", "Add reconnect, presence and a load test."]
+- id: web-app
+  name: "Job application tracker"
+  roles: [full, web, frontend, software, javascript]
+  lang: [JavaScript, TypeScript, Python, Java]
+  db: [PostgreSQL, MongoDB, MySQL]
+  about: "A web app to record applications, interviews and offers."
+  bullets:
+    - "Built a full-stack application tracker with React and {framework}, covering login, search and filters."
+    - "Designed REST APIs and a {db} schema with indexes for searching by company and status."
+    - "Added responsive screens with clear loading, empty and error states."
+    - "Wrote the front end in TypeScript to catch type errors before release."
+    - "Deployed with Docker and an automated CI/CD pipeline."
+  steps: ["Build login and the list of applications.", "Add search, filters and the board view.", "Add tests and deploy it."]
+- id: dashboard
+  name: "Analytics dashboard"
+  roles: [frontend, ui, web, react]
+  lang: [TypeScript, JavaScript]
+  about: "A dashboard that shows large data sets clearly and stays fast."
+  bullets:
+    - "Built an analytics dashboard in React and {lang} with charts, filters and shareable views."
+    - "Kept large tables fast with pagination and memoised rendering, loading [number of rows] rows smoothly."
+    - "Built every screen to be responsive and usable by keyboard and screen reader."
+    - "Fetched data from REST APIs with caching, retries and error states."
+    - "Added unit tests with Jest and end-to-end tests for the main journeys."
+  steps: ["Build the layout and one chart from an API.", "Add filters, tables and states.", "Add accessibility checks and tests."]
+- id: data-pipeline
+  name: "Sales data pipeline"
+  roles: [data, analytics, etl, engineer]
+  lang: [Python, Java, Scala]
+  db: [PostgreSQL, MySQL]
+  about: "A scheduled pipeline from raw files to reliable tables and a report."
+  bullets:
+    - "Built an ETL pipeline in {lang} that validates and loads [number of records] records into {db}."
+    - "Scheduled and monitored the pipeline with Airflow, with retries and failure alerts."
+    - "Modelled the tables for reporting and wrote the SQL behind the main metrics."
+    - "Added data quality checks that stop bad rows before they reach reports."
+    - "Published a dashboard in Power BI used to compare [what is compared]."
+  steps: ["Load one file into a staging table.", "Add cleaning, checks and the reporting tables.", "Schedule it and build one dashboard."]
+- id: ml-service
+  name: "Model serving service"
+  roles: [machine, ml, ai, data, scientist]
+  lang: [Python]
+  about: "A trained model behind an API, with evaluation and monitoring."
+  bullets:
+    - "Trained and compared models in Scikit-Learn for [task], reaching [metric and score] on held-out data."
+    - "Served the model through a {framework} API with input validation and versioned releases."
+    - "Built the data preparation pipeline with Pandas so training and serving use the same steps."
+    - "Containerised the service with Docker and tracked latency and prediction drift."
+  steps: ["Pick a public data set and a baseline.", "Improve and evaluate the model honestly.", "Serve it through an API with monitoring."]
+- id: rag-assistant
+  name: "Document question assistant"
+  roles: [ai, llm, machine, ml, genai]
+  lang: [Python]
+  about: "Answers questions about documents with citations."
+  bullets:
+    - "Built a RAG assistant in {lang} that answers questions from documents and cites its sources."
+    - "Split, embedded and indexed documents in a vector database for relevant retrieval."
+    - "Measured answer quality on a fixed question set, improving correct answers to [percent]."
+    - "Exposed the assistant through a {framework} API with limits and error handling."
+  steps: ["Index a small set of documents.", "Answer with citations.", "Write a test set and improve retrieval."]
+- id: platform
+  name: "Deployment platform for a small service"
+  roles: [devops, sre, cloud, platform, infrastructure, reliability]
+  lang: [Python, Go, Bash]
+  about: "Takes code from a commit to a monitored, running service."
+  bullets:
+    - "Automated build, test and deployment with a CI/CD pipeline, releasing in [release time]."
+    - "Ran the service on Kubernetes with health checks, autoscaling and rolling updates."
+    - "Defined the AWS infrastructure with Terraform so it can be recreated from code."
+    - "Added metrics, logs and alerts with Prometheus and Grafana for errors and latency."
+    - "Practised failure recovery and wrote runbooks for the common incidents."
+  steps: ["Containerise a small service.", "Add a pipeline and deploy it.", "Add monitoring and break it on purpose."]
+- id: test-framework
+  name: "API and browser test suite"
+  roles: [test, testing, qa, quality, sdet, automation]
+  lang: [Python, JavaScript, TypeScript, Java]
+  about: "Automated checks for an application's APIs and screens, run on every change."
+  bullets:
+    - "Built an automated test suite in {lang} covering [number] API and browser scenarios."
+    - "Automated end-to-end journeys with Playwright, with screenshots and traces on failure."
+    - "Tested REST APIs for correct responses, error handling and latency using Pytest."
+    - "Ran the suite in CI/CD on every change, cutting regression time from [before] to [after]."
+    - "Reduced flaky tests by isolating test data and waiting on conditions instead of time."
+  steps: ["Pick an open application to test.", "Cover its APIs, then its main journeys.", "Run the suite in a pipeline and report results."]

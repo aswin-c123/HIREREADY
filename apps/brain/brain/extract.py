@@ -1,4 +1,4 @@
-"""Reading the text of a resume file. Text based PDF and Word files only; the file itself is never kept."""
+"""Reading the text of a resume file. Text based PDF and Word files only. Nothing is stored here: the Go API decides what is kept."""
 from __future__ import annotations
 
 import io
@@ -52,7 +52,11 @@ def _docx(data: bytes) -> tuple[str, int]:
         doc = Document(io.BytesIO(data))
     except (zipfile.BadZipFile, KeyError, ValueError) as e:
         raise ExtractError("corrupt", "We could not open this Word file. Try saving it again, or paste your resume text.") from e
-    parts = [p.text for p in doc.paragraphs]
+    # Word draws list bullets itself, so they are not part of the text: put them back, the resume reader needs them
+    parts = []
+    for p in doc.paragraphs:
+        listed = (p._p.pPr is not None and p._p.pPr.numPr is not None) or str(getattr(p.style, "name", "") or "").startswith("List")
+        parts.append(f"• {p.text}" if listed and p.text.strip() else p.text)
     for t in doc.tables:
         for row in t.rows:
             seen = []
