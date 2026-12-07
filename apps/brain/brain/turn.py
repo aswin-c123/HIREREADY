@@ -179,7 +179,7 @@ def build_turn_graph(llm: LLM):
         elif wants_repeat(s["clean"]):
             say = f"Sure, here it is again. {s['current_question']}"
         else:  # clarify, because the answer was almost empty
-            say = "Could you say a little more about that? A specific example would help."
+            say = "Sorry, I didn't catch much of that. Could you say it again, or say 'next question' to move on?"
         w = get_stream_writer()
         w({"say": say})
         return {"action": a, "say": say}

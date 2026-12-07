@@ -98,6 +98,12 @@ async def test_after_i_do_not_know_the_next_question_comes_without_echo_or_press
     assert [e["text"] for e in says] == [res["say"]]
 
 
+async def test_a_misheard_answer_is_asked_again_with_a_way_out_not_pressed():
+    _, res = await _turn(_state(answer="Don lot"))
+    assert res["action"] == "clarify" and "example" not in res["say"] and "next question" in res["say"]
+    assert is_skip("next question")
+
+
 async def test_asking_to_repeat_gets_the_question_again():
     _, res = await _turn(_state(answer="Sorry, can you repeat the question?"))
     assert res["action"] == "clarify" and res["say"].endswith("Q1?")
