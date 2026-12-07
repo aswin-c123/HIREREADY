@@ -289,8 +289,8 @@ func (h *Handlers) Create(c *gin.Context) {
 		return
 	}
 	title, jd := clean(r.Title), clean(r.JD)
-	if utf8.RuneCountInString(title) > 120 {
-		fail(c, 422, "title", "The job title is too long.")
+	if n := utf8.RuneCountInString(title); n < 2 || n > 120 {
+		fail(c, 422, "title", "Type the job title, for example Junior Backend Engineer.")
 		return
 	}
 	if n := utf8.RuneCountInString(jd); n < 40 || n > 20000 {

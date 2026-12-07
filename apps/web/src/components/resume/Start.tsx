@@ -75,8 +75,8 @@ export function Start() {
     }
   }
 
-  const ready = !!picked && jd.trim().length >= 40;
-  const need = [!picked && "your resume", jd.trim().length < 40 && "the job description"].filter(Boolean).join(" and ");
+  const ready = !!picked && title.trim().length >= 2 && jd.trim().length >= 40;
+  const need = [!picked && "your resume", title.trim().length < 2 && "the job title", jd.trim().length < 40 && "the job description"].filter(Boolean).join(", ");
 
   return (
     <div style={{ maxWidth: 1180, margin: "0 auto", display: "flex", flexDirection: "column", gap: 20 }}>

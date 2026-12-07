@@ -70,3 +70,8 @@ the whole import if any problem fails validation or if a hand-written `expected`
   nothing). Each test input is a call sequence, `{ops: [MinStack, push, getMin], args: [[], [3], []]}`; the
   first op constructs the object and the output is the list of return values, `null` for the constructor and
   for `None` returns. Use the `exact` (or `float`) comparator. See `content/dsa/problems/stack/min-stack.yaml`.
+
+## Resume review
+
+Needs the API and the brain. Ollama is only used to reword lines. After pulling this module, install the brain's new
+dependency once: `cd apps/brain && .venv/Scripts/python -m pip install -r requirements.txt`. See `resume-module.md`.

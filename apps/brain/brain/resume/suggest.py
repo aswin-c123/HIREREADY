@@ -109,12 +109,24 @@ def static_suggestions(doc: dict, wanted: list[dict], role: str) -> list[dict]:
     return out
 
 
+# titles that name a language or a layer, and the kind of project they call for
+_ROLE_MEANS = {"golang": {"backend"}, "go": {"backend"}, "java": {"backend"}, "python": {"backend"}, "node": {"backend"}, "nodejs": {"backend"},
+               "django": {"backend"}, "spring": {"backend"}, "server": {"backend"}, "react": {"frontend"}, "angular": {"frontend"}, "analyst": {"data"}}
+
+
+def _kinds_of(role: str) -> set[str]:
+    words = set(re.findall(r"[a-z]+", role.lower().replace("full stack", "full").replace("full-stack", "full").replace("back end", "backend").replace("front end", "frontend")))
+    words |= {k for w in words for k in _ROLE_MEANS.get(w, ())}
+    known = {r for bp in project_bank() for r in bp["roles"]}
+    return words if words & known else words | {"software"}
+
+
 def project_ideas(doc: dict, wanted: list[dict], role: str, limit: int = 3) -> list[dict]:
     states = score.keyword_states(doc, wanted)
     job = {k["name"]: k for k in states}
     have = _resume_keywords(doc)
     allowed = set(job) | have | _GENERIC
-    role_words = set(re.findall(r"[a-z]+", role.lower().replace("full stack", "full").replace("full-stack", "full")))
+    kinds = _kinds_of(role)
     existing = " ".join(_label(e).lower() + " " + " ".join(e["head"]).lower() for kind, e in _work_entries(doc) if kind == "projects")
     ranked: list[tuple[float, dict]] = []
     for bp in project_bank():
@@ -135,10 +147,11 @@ def project_ideas(doc: dict, wanted: list[dict], role: str, limit: int = 3) -> l
         lang = pick(bp["lang"])
         framework = pick(_FRAMEWORKS.get(lang, [lang]))
         db = pick(bp["db"]) if bp.get("db") else ""
-        mine = allowed | {lang, framework, db}
+        tool = pick(bp["tool"]) if bp.get("tool") else ""
+        mine = allowed | {lang, framework, db, tool}
         lines = []
         for raw in bp["bullets"]:
-            text = raw.replace("{lang}", lang).replace("{framework}", framework).replace("{db}", db)
+            text = raw.replace("{lang}", lang).replace("{framework}", framework).replace("{db}", db).replace("{tool}", tool)
             if set(keywords.find(text)) <= mine:
                 lines.append(text)
         if len(lines) < 3:
@@ -150,7 +163,7 @@ def project_ideas(doc: dict, wanted: list[dict], role: str, limit: int = 3) -> l
         best = sorted(sorted(range(len(lines)), key=lambda i: (-gain(lines[i]), i))[:4])
         lines = [lines[i] for i in best]
         covered = [n for n in keywords.find("\n".join(lines)) if n in job and job[n]["state"] != "found"]
-        fit = len(role_words & set(bp["roles"]))
+        fit = len(kinds & set(bp["roles"]))
         value = 3 * fit + sum(job[n]["weight"] for n in covered)
         if not fit and len(covered) < 3:
             continue

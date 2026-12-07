@@ -132,6 +132,24 @@ def test_every_written_line_opens_strongly():
     assert openings <= set(suggest._ING)  # each has an "in progress" form
 
 
+@pytest.mark.parametrize("title", ["Golang Developer", "Java Developer", "Software Engineer", "Associate Engineer", "Full Stack Developer",
+                                   "Data Analyst", "QA Engineer", "DevOps Engineer", "Machine Learning Engineer", "React Developer", "Systems Engineer"])
+def test_every_common_title_gets_a_project_idea(doc, wanted, title):
+    assert suggest.project_ideas(doc, wanted, title), title
+
+
+@pytest.mark.parametrize("title, job, first", [
+    ("QA Engineer", "Requirements: manual testing, test cases, Selenium, API testing, test automation, Java.", "API and browser test suite"),
+    ("Data Analyst", "Requirements: SQL, Excel, Tableau, Python, statistics, data analysis.", "Sales data pipeline"),
+    ("DevOps Engineer", "Requirements: AWS, Docker, Kubernetes, Terraform, CI/CD, Linux, monitoring.", "Deployment platform for a small service"),
+    ("Machine Learning Engineer", "Requirements: Python, machine learning, Scikit-Learn, Pandas, Docker.", "Model serving service"),
+])
+def test_the_project_idea_fits_the_job(doc, title, job, first):
+    ideas = suggest.project_ideas(doc, keywords.job_keywords(job, title), title)
+    assert ideas and ideas[0]["name"] == first
+    assert not any("{" in line for p in ideas for line in p["bullets"])
+
+
 def test_new_things_are_marked_and_need_their_blanks(doc, wanted):
     items = suggest.static_suggestions(doc, wanted, ROLE)
     new = [s for s in items if s["kind"] == "new"]
@@ -271,7 +289,7 @@ def test_the_endpoints_work_end_to_end_without_a_model():
         head = {"X-Internal-Key": CFG.secret}
         read = client.post("/resume/read", headers=head, files={"file": ("cv.docx", render.to_docx(parse(RESUME)))}).json()
         assert read["lost"] == 0 and read["mime"].endswith("wordprocessingml.document")
-        got = client.post("/resume/analyze", headers=head, json={"doc": read["doc"], "jd_text": JOB}).json()
+        got = client.post("/resume/analyze", headers=head, json={"doc": read["doc"], "title": ROLE, "jd_text": JOB}).json()
         assert got["role"] == "Backend Developer" and got["units"][0] == "summary" and got["ceiling"] > got["score"]["total"]
         base = {"doc": read["doc"], "keywords": got["keywords"], "role": got["role"]}
         written = client.post("/resume/write", headers=head, json={**base, "unit": "summary"}).json()
@@ -280,6 +298,6 @@ def test_the_endpoints_work_end_to_end_without_a_model():
         assert view["changed"] == ["summary"] and view["score"]["total"] >= got["score"]["total"]
         out = client.post("/resume/render", headers=head, json={"doc": view["doc"], "format": "pdf"})
         assert out.content[:5] == b"%PDF-"
-        bad = client.post("/resume/analyze", headers=head, json={"doc": read["doc"], "jd_text": "We are a friendly team that loves good food and long walks together."})
+        bad = client.post("/resume/analyze", headers=head, json={"doc": read["doc"], "title": ROLE, "jd_text": "We are a friendly team that loves good food and long walks together."})
         assert bad.status_code == 422 and bad.json()["error"]["code"] == "no_skills"
         assert client.post("/resume/read", headers=head, files={"file": ("x.pdf", b"nonsense")}).status_code == 422

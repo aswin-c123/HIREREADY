@@ -53,19 +53,12 @@ def from_text(req: TextReq) -> Response:
 class AnalyzeReq(BaseModel):
     doc: dict
     jd_text: str = Field(min_length=40, max_length=20000)
-    title: str = Field(default="", max_length=120)
-
-
-def role_of(title: str, jd_text: str) -> str:
-    if title.strip():
-        return title.strip()
-    first = next((ln.strip(" #*:-") for ln in jd_text.splitlines() if ln.strip()), "")
-    return first if 0 < len(first.split()) <= 8 and not first.endswith(".") else "Software Engineer"
+    title: str = Field(min_length=2, max_length=120)
 
 
 @router.post("/analyze")
 def analyze(req: AnalyzeReq) -> Response:
-    role = role_of(req.title, req.jd_text)
+    role = req.title.strip()
     wanted = keywords.job_keywords(req.jd_text, role)
     if not any(k["category"] != keywords.SOFT for k in wanted):
         return _problem("no_skills", "We found no skills we know in this job description. Paste the full text, with its requirements.")

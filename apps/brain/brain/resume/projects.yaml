@@ -95,16 +95,17 @@
   steps: ["Build the layout and one chart from an API.", "Add filters, tables and states.", "Add accessibility checks and tests."]
 - id: data-pipeline
   name: "Sales data pipeline"
-  roles: [data, analytics, etl, engineer]
+  tool: [Power BI, Tableau, Excel]
+  roles: [data, analytics, etl]
   lang: [Python, Java, Scala]
   db: [PostgreSQL, MySQL]
   about: "A scheduled pipeline from raw files to reliable tables and a report."
   bullets:
     - "Built an ETL pipeline in {lang} that validates and loads [number of records] records into {db}."
-    - "Scheduled and monitored the pipeline with Airflow, with retries and failure alerts."
+    - "Scheduled and monitored the pipeline, with retries and failure alerts."
     - "Modelled the tables for reporting and wrote the SQL behind the main metrics."
     - "Added data quality checks that stop bad rows before they reach reports."
-    - "Published a dashboard in Power BI used to compare [what is compared]."
+    - "Published a dashboard in {tool} used to compare [what is compared]."
   steps: ["Load one file into a staging table.", "Add cleaning, checks and the reporting tables.", "Schedule it and build one dashboard."]
 - id: ml-service
   name: "Model serving service"
@@ -142,13 +143,14 @@
   steps: ["Containerise a small service.", "Add a pipeline and deploy it.", "Add monitoring and break it on purpose."]
 - id: test-framework
   name: "API and browser test suite"
+  tool: [Playwright, Selenium, Cypress]
   roles: [test, testing, qa, quality, sdet, automation]
   lang: [Python, JavaScript, TypeScript, Java]
   about: "Automated checks for an application's APIs and screens, run on every change."
   bullets:
     - "Built an automated test suite in {lang} covering [number] API and browser scenarios."
-    - "Automated end-to-end journeys with Playwright, with screenshots and traces on failure."
-    - "Tested REST APIs for correct responses, error handling and latency using Pytest."
-    - "Ran the suite in CI/CD on every change, cutting regression time from [before] to [after]."
+    - "Automated end-to-end journeys with {tool}, with screenshots and traces on failure."
+    - "Tested REST APIs for correct responses, error handling and latency."
+    - "Ran the suite on every change, cutting regression time from [before] to [after]."
     - "Reduced flaky tests by isolating test data and waiting on conditions instead of time."
   steps: ["Pick an open application to test.", "Cover its APIs, then its main journeys.", "Run the suite in a pipeline and report results."]

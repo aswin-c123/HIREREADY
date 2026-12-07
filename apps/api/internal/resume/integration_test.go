@@ -220,17 +220,20 @@ func TestResumeReview(t *testing.T) {
 	}
 
 	// someone else sees none of it
-	if code, _ := e.call("ravi", "POST", "/resume/checks", map[string]any{"resume_id": rid, "jd_text": jd}); code != 404 {
+	if code, _ := e.call("ravi", "POST", "/resume/checks", map[string]any{"resume_id": rid, "title": "Dev", "jd_text": jd}); code != 404 {
 		t.Fatalf("another person's resume: %d", code)
 	}
 	if w, _ := e.do("ravi", httptest.NewRequest("GET", "/resume/files/"+rid+"/original", nil)); w.Code != 404 {
 		t.Fatalf("another person's file: %d", w.Code)
 	}
 
-	if code, _ := e.call("asha", "POST", "/resume/checks", map[string]any{"resume_id": rid, "jd_text": "short"}); code != 422 {
+	if code, _ := e.call("asha", "POST", "/resume/checks", map[string]any{"resume_id": rid, "title": "Dev", "jd_text": "short"}); code != 422 {
 		t.Fatalf("a short job description: %d", code)
 	}
-	code, made := e.call("asha", "POST", "/resume/checks", map[string]any{"resume_id": rid, "title": "", "jd_text": jd})
+	if code, _ := e.call("asha", "POST", "/resume/checks", map[string]any{"resume_id": rid, "title": " ", "jd_text": jd}); code != 422 {
+		t.Fatalf("no job title: %d", code)
+	}
+	code, made := e.call("asha", "POST", "/resume/checks", map[string]any{"resume_id": rid, "title": "Backend Developer", "jd_text": jd})
 	if code != 201 {
 		t.Fatalf("check: %d %v", code, made)
 	}
