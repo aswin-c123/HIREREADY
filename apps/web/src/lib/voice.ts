@@ -8,9 +8,11 @@ async function voiceFetch(path: string, init: RequestInit, signal?: AbortSignal)
   return fetch(`/voice${path}`, { ...init, signal, headers: { ...init.headers, Authorization: `Bearer ${t}` }, cache: "no-store" });
 }
 
-export async function speechToText(wav: Blob, signal?: AbortSignal): Promise<string> {
+/** hint: words from the job and the resume (Postgres, Kubernetes), so the engine hears names right */
+export async function speechToText(wav: Blob, hint = "", signal?: AbortSignal): Promise<string> {
   const fd = new FormData();
   fd.append("file", wav, "answer.wav");
+  if (hint) fd.append("hint", hint);
   const res = await voiceFetch("/stt", { method: "POST", body: fd }, signal);
   if (!res.ok) throw new ApiError(res.status, "stt", "Could not turn your voice into text");
   return ((await res.json()) as { text: string }).text.trim();
@@ -61,130 +63,221 @@ function toWav(samples: Float32Array, rate: number): Blob {
   return new Blob([b], { type: "audio/wav" });
 }
 
-function downsample(x: Float32Array, from: number, to = 16000): Float32Array {
-  if (from === to) return x;
-  const ratio = from / to;
-  const out = new Float32Array(Math.floor(x.length / ratio));
-  for (let i = 0; i < out.length; i++) {
-    const a = Math.floor(i * ratio), z = Math.min(x.length, Math.floor((i + 1) * ratio));
-    let sum = 0;
-    for (let j = a; j < z; j++) sum += x[j];
-    out[i] = sum / Math.max(1, z - a);
-  }
-  return out;
-}
-
 export type ListenerEvents = {
+  /** the voice detector's confidence (0 to 1) for each 32 ms of sound, and whether it counts as speech */
   onLevel?: (level: number, speaking: boolean) => void;
   onSpeechStart: () => void;
   /** a pause inside the answer: this piece can be turned into text now, while the person keeps talking */
   onSegment: (wav: Blob) => void;
   /** a long silence after speech: the turn is over */
   onEnd: () => void;
-  /** speech while the interviewer is talking */
-  onBargeIn: () => void;
 };
 
+type VadFrame = { isSpeech: number; notSpeech: number };
+interface VadHandle {
+  start(): Promise<void>;
+  pause(): Promise<void>;
+  destroy(): Promise<void>;
+}
+type VadNew = (options: Record<string, unknown>) => Promise<VadHandle>;
+declare global {
+  interface Window {
+    vad?: { MicVAD: { new: VadNew } };
+  }
+}
+
+const VAD_BASE = "/vad/";
+let vadScripts: Promise<void> | null = null;
+function loadScript(src: string): Promise<void> {
+  return new Promise((ok, fail) => {
+    const el = document.createElement("script");
+    el.src = src;
+    el.onload = () => ok();
+    el.onerror = () => fail(new Error(`could not load ${src}`));
+    document.head.appendChild(el);
+  });
+}
+/** The ONNX runtime, then the voice detector. Loaded once, from our own origin. */
+function loadVad(): Promise<void> {
+  vadScripts ??= loadScript(VAD_BASE + "ort.wasm.min.js")
+    .then(() => loadScript(VAD_BASE + "bundle.min.js"))
+    .catch((e) => {
+      vadScripts = null;
+      throw e;
+    });
+  return vadScripts;
+}
+
 /**
- * Microphone with a simple voice detector (energy over an adaptive noise floor).
+ * Microphone with a trained voice detector (Silero VAD). It tells a human voice from keyboard clicks, fans and room
+ * hum, which a plain volume gate cannot.
+ *
+ * The detector listens only when it should: not while a reply is being sent, not while the interviewer is talking
+ * (its own voice leaks into the microphone) and for a moment after, and not while the person is typing.
  * Speech is cut into pieces at short pauses, so most of the answer is already text when the person stops.
  */
 export class Listener {
   private ctx?: AudioContext;
   private stream?: MediaStream;
-  private node?: AudioWorkletNode;
-  private noise = 0.004;
-  private pre: Float32Array[] = [];
-  private seg: Float32Array[] = [];
+  private vad?: VadHandle;
+  private running = false;
+  private paused = true; // the room is busy (a reply is on its way)
+  private muted = false; // the person is typing
+  private playing = false; // the interviewer is talking
+  private tail = false; // a moment after the interviewer stops, while the room still rings
+  private tailTimer: ReturnType<typeof setTimeout> | null = null;
+  private endTimer: ReturnType<typeof setTimeout> | null = null;
+  private turnTimer: ReturnType<typeof setTimeout> | null = null;
   private inTurn = false;
-  private silentMs = 0;
-  private speechMs = 0;
-  private loudMs = 0;
-  private segSpeechMs = 0;
-  private playing = false;
-  private paused = true;
-  private turnMs = 0;
+  private flush = false; // the person pressed "I am done"
+  private chain: Promise<void> = Promise.resolve();
   constructor(private ev: ListenerEvents, private pauseMs = 500, private endMs = 1100) {}
 
   async start(): Promise<void> {
-    this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    await loadVad();
+    this.stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
     this.ctx = new AudioContext();
-    await this.ctx.audioWorklet.addModule("/voice-worklet.js");
-    const src = this.ctx.createMediaStreamSource(this.stream);
-    this.node = new AudioWorkletNode(this.ctx, "collector");
-    this.node.port.onmessage = (m: MessageEvent<Float32Array>) => this.chunk(m.data);
-    src.connect(this.node);
+    await this.ctx.resume().catch(() => {});
+    const stream = this.stream;
+    this.vad = await window.vad!.MicVAD.new({
+      model: "v5",
+      audioContext: this.ctx,
+      baseAssetPath: VAD_BASE,
+      onnxWASMBasePath: VAD_BASE,
+      startOnLoad: false,
+      processorType: "AudioWorklet",
+      // one microphone stream for the whole interview: pausing only disconnects it, it never asks again
+      getStream: async () => stream,
+      pauseStream: async () => {},
+      resumeStream: async () => stream,
+      ortConfig: (ort: { env: { wasm: { numThreads: number }; logLevel: string } }) => {
+        ort.env.wasm.numThreads = 1;
+        ort.env.logLevel = "error";
+      },
+      // a stricter bar than the default: clicks and hum score low, a voice scores high
+      positiveSpeechThreshold: 0.6,
+      negativeSpeechThreshold: 0.35,
+      redemptionMs: this.pauseMs,
+      preSpeechPadMs: 320,
+      minSpeechMs: 250,
+      submitUserSpeechOnPause: true,
+      onFrameProcessed: (p: VadFrame) => this.ev.onLevel?.(p.isSpeech, p.isSpeech >= 0.6),
+      onSpeechStart: () => this.clearEnd(),
+      onSpeechRealStart: () => {
+        this.clearEnd();
+        if (!this.inTurn) {
+          this.inTurn = true;
+          this.turnTimer = setTimeout(() => this.endNow(), 150_000);
+          this.ev.onSpeechStart();
+        }
+      },
+      onVADMisfire: () => {
+        // a click or a cough: not speech. If we were between pieces of an answer, the wait for the end carries on.
+        if (this.inTurn) this.armEnd();
+      },
+      onSpeechEnd: (audio: Float32Array) => this.onSpeechEnd(audio),
+    });
     this.paused = false;
+    this.sync();
   }
-  get audio(): AudioContext | undefined { return this.ctx; }
+  get audio(): AudioContext | undefined {
+    return this.ctx;
+  }
   /** hear nothing while paused, for example while the answer is being sent */
-  setPaused(p: boolean) { this.paused = p; if (p) this.reset(); }
-  setPlaying(p: boolean) { this.playing = p; this.loudMs = 0; }
-  /** the person pressed "I am done" */
-  endNow() { if (this.inTurn) this.finishTurn(); }
+  setPaused(p: boolean) {
+    this.paused = p;
+    if (p) this.dropTurn();
+    this.sync();
+  }
+  /** hear nothing while the person types: keyboard sounds are not an answer */
+  setMuted(m: boolean) {
+    this.muted = m;
+    if (m) this.dropTurn();
+    this.sync();
+  }
+  /** the interviewer is talking: the microphone stays closed, and for a moment after it stops */
+  setPlaying(p: boolean) {
+    this.playing = p;
+    if (this.tailTimer) clearTimeout(this.tailTimer);
+    if (p) {
+      this.tail = true;
+      this.dropTurn();
+    } else this.tailTimer = setTimeout(() => { this.tail = false; this.sync(); }, 450);
+    this.sync();
+  }
+  /** the person pressed "I am done": what was said so far is cut off and sent */
+  endNow() {
+    if (!this.inTurn || !this.running) return;
+    this.flush = true;
+    this.chain = this.chain.then(async () => {
+      await this.vad?.pause(); // hands over the speech so far through onSpeechEnd
+      this.running = false;
+      this.endTurn();
+      this.sync(); // keep listening unless the room is busy
+    });
+  }
   stop() {
     this.paused = true;
-    this.stream?.getTracks().forEach((t) => t.stop());
-    void this.ctx?.close();
+    this.clearEnd();
+    if (this.turnTimer) clearTimeout(this.turnTimer);
+    if (this.tailTimer) clearTimeout(this.tailTimer);
+    const v = this.vad;
+    this.vad = undefined;
+    this.chain = this.chain.then(async () => {
+      try {
+        await v?.pause();
+        await v?.destroy();
+      } catch { /* already gone */ }
+      this.stream?.getTracks().forEach((t) => t.stop());
+      await this.ctx?.close().catch(() => {});
+    });
   }
 
-  private reset() { this.inTurn = false; this.seg = []; this.pre = []; this.silentMs = this.speechMs = this.segSpeechMs = this.turnMs = this.loudMs = 0; }
-
-  private chunk(data: Float32Array) {
-    if (this.paused || !this.ctx) return;
-    const rate = this.ctx.sampleRate;
-    const ms = (data.length / rate) * 1000;
-    let sum = 0;
-    for (let i = 0; i < data.length; i++) sum += data[i] * data[i];
-    const rms = Math.sqrt(sum / data.length);
-    // the interviewer's own voice leaks into the microphone, so the bar is higher while it talks
-    const bar = Math.max(this.playing ? 0.05 : 0.012, this.noise * (this.playing ? 6 : 3));
-    const loud = rms > bar;
-    if (!loud && !this.inTurn) this.noise = this.noise * 0.98 + rms * 0.02;
-    this.ev.onLevel?.(rms, loud);
-
-    if (this.playing) {
-      this.loudMs = loud ? this.loudMs + ms : 0;
-      if (this.loudMs >= 350) { this.loudMs = 0; this.ev.onBargeIn(); }
-      return;
-    }
-    this.pre.push(data);
-    if (this.pre.length > 10) this.pre.shift();
-    if (loud) {
-      if (!this.inTurn) {
-        this.inTurn = true;
-        this.seg = [...this.pre];
-        this.ev.onSpeechStart();
+  private get want() {
+    return !this.paused && !this.muted && !this.playing && !this.tail;
+  }
+  /** start or pause the detector, one change at a time, to match what the room allows now */
+  private sync() {
+    this.chain = this.chain.then(async () => {
+      const v = this.vad;
+      if (!v) return;
+      if (this.want && !this.running) {
+        this.running = true;
+        await v.start();
+      } else if (!this.want && this.running) {
+        this.running = false;
+        await v.pause();
       }
-      this.silentMs = 0;
-      this.speechMs += ms;
-      this.segSpeechMs += ms;
-    } else if (this.inTurn) {
-      this.silentMs += ms;
-    }
-    if (this.inTurn) {
-      this.seg.push(data);
-      this.turnMs += ms;
-      if (this.silentMs >= this.pauseMs && this.segSpeechMs >= 300) this.cut();
-      if (this.silentMs >= this.endMs || this.turnMs > 150_000) this.finishTurn();
-    }
+    });
   }
-
-  /** emit what has been said so far as one piece, and keep listening */
-  private cut() {
-    const rate = this.ctx!.sampleRate;
-    const n = this.seg.reduce((a, c) => a + c.length, 0);
-    const all = new Float32Array(n);
-    let o = 0;
-    for (const c of this.seg) { all.set(c, o); o += c.length; }
-    this.seg = [];
-    this.segSpeechMs = 0;
-    this.ev.onSegment(toWav(downsample(all, rate), 16000));
+  /** forget a half-heard turn: what was caught while the room was not meant to listen is not an answer */
+  private dropTurn() {
+    this.clearEnd();
+    if (this.turnTimer) clearTimeout(this.turnTimer);
+    this.turnTimer = null;
+    this.inTurn = false;
   }
-
-  private finishTurn() {
-    if (this.segSpeechMs >= 200 || this.seg.length) this.cut();
-    this.reset();
+  private clearEnd() {
+    if (this.endTimer) clearTimeout(this.endTimer);
+    this.endTimer = null;
+  }
+  private armEnd() {
+    this.clearEnd();
+    this.endTimer = setTimeout(() => this.endTurn(), Math.max(0, this.endMs - this.pauseMs));
+  }
+  private onSpeechEnd(audio: Float32Array) {
+    // speech handed over because the detector was paused is only an answer when the person asked for it
+    if (!this.flush && (!this.want || !this.inTurn)) return;
+    this.ev.onSegment(toWav(audio, 16000));
+    if (!this.flush) this.armEnd();
+  }
+  private endTurn() {
+    this.clearEnd();
+    if (this.turnTimer) clearTimeout(this.turnTimer);
+    this.turnTimer = null;
+    if (!this.inTurn) return;
+    this.inTurn = false;
+    this.flush = false;
     this.ev.onEnd();
   }
 }

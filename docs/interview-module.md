@@ -22,7 +22,7 @@ where it differs from the first plan in `architecture-and-plan.md`.
 |---|---|---|---|
 | Go API | 8080 | conductor: users, interviews, turns, jobs, rules, grading queue | Postgres, the only record |
 | Brain (`apps/brain`) | 8200 | plan graph, turn graph, grading, report, resume reading | none |
-| Voice (`apps/voice`) | 8100 | speech to text (faster-whisper `base.en`, CPU), text to speech (Kokoro, CPU) | none |
+| Voice (`apps/voice`) | 8100 | speech to text (faster-whisper `small.en`, CPU), text to speech (Kokoro, CPU) | none |
 | Ollama | 11434 | `qwen3:4b-instruct-2507` Q4 on the GPU, `qwen3:1.7b` fallback | none |
 
 The brain and voice services hold no interview state. Either can crash and restart mid-interview; the next request
@@ -72,7 +72,7 @@ Each is a choice made while building, with the reason and the way back.
 | Langfuse | `interview_events` rows with timings and flags, and `/health` | No new service to run and keep private | Emit the same trace objects to Langfuse from the brain |
 | Redis | Not used | Nothing needed shared fast state | n/a |
 | Pipecat for the audio path | The browser runs the loop: record, detect pauses, call `/voice/stt`, call the turn stream, call `/voice/tts` clause by clause | Fewer moving parts, and the Go API stays the single conductor | Replace `lib/voice.ts` with a Pipecat client; the Go and brain interfaces do not change |
-| Smart Turn for end-of-turn | Energy detector with an adaptive noise floor: 0.5 s pause splits the answer for early transcription, 1.1 s ends the turn | Avoids a second model on a 4 GB GPU; the speech pieces are transcribed while the person is still talking | Swap `Listener` in `lib/voice.ts` for a neural detector |
+| Smart Turn for end-of-turn | Silero voice detector in the browser (a small neural model, 2 MB, run on the CPU): a 0.5 s pause splits the answer for early transcription, 1.1 s ends the turn | Avoids a second model on a 4 GB GPU, and tells a voice from keyboard clicks, fans and echo, which a volume gate cannot. Smart Turn would judge whether a sentence is finished; this judges only silence | Swap the end-of-turn rule in `Listener` (`lib/voice.ts`) for Smart Turn |
 | DSA questions have reference answers | DSA, HR, resume and job-description questions are "AI judgement only"; only Core CS has a stored reference | There is no vetted reference text for them; the report says which is which | Add reference text per DSA question and set `grading: reference` |
 | Piper voice | Kokoro-82M (ONNX, CPU) | Measured: clearer voice, first clause about 0.5 s | `engines.py` is the only file that knows the engine |
 
@@ -103,11 +103,32 @@ because abstract key points share few words with a good answer.
 ### Speed, full voice path (fake microphone playing a recorded answer, this machine)
 
 - Pause detection: 0.5 s of silence splits the answer so it is transcribed while the person is still talking; 1.1 s ends the turn.
-- After the turn ends: the last piece is transcribed in 0.05 to 0.5 s; the interviewer's first words arrive 0.6 to 1.1 s later;
+- After the turn ends (with `base.en`, measured before the switch to `small.en`): the last piece is transcribed in 0.05 to 0.5 s; the interviewer's first words arrive 0.6 to 1.1 s later;
   the first sound is heard 1.9 to 2.9 s after the turn ends, and a short "mm-hm" fills the gap after 0.7 s if the reply is not ready.
 - So a person hears the reply about 3 to 4 s after they stop talking. That is slower than a human and fine for practice; the
   long poles are the 1.1 s end-of-turn wait and speech synthesis on the CPU.
+- With `small.en` (chosen for accuracy, see below) the same test measured 3.4 to 3.9 s from the end of speech to the first sound, about one second slower. `small.en` takes about 2.7 s for 15 s of uninterrupted speech, against 1.0 s for `base.en`; answers with pauses are cut into shorter pieces and wait less. Set `STT_MODEL=base.en` for speed. More CPU threads did not help.
 - Grading no longer runs within 15 s after a reply, which removed 7 to 16 s stalls seen when a grade collided with a turn.
+
+## What the microphone listens to, and what the speech engine accepts
+
+A first real voice interview showed three faults: the interviewer's own "Okay." came back through the speakers and was
+transcribed 27 times, noise became words ("Oh, bloop."), and typing could send an answer. The fixes:
+
+- **Silero voice detector** replaces the volume gate. On the test files the noise (clicks, thumps, hum) never scored above 0.07
+  where speech is 0.6 or more; speech reached 1.00.
+- **The microphone is closed** while a reply is on its way, while the interviewer talks and for 0.45 s after (its voice
+  leaks into the microphone), and while the person types. There is no talking over the interviewer: the "Stop the voice"
+  button cuts it off.
+- **The speech engine refuses guesses.** Pieces it is unsure about are dropped, a decode that loops is retried with a little
+  randomness, repeated sentences are collapsed, and text that is only a stock filler ("Thank you.", "Okay.") is thrown away.
+- **Vocabulary hint.** The role, the job's requirements, the topics and the capitalised names in the resume are sent with
+  each piece, so "Redis", "FastAPI" and "Kubernetes" are not heard as other words. Measured on synthetic speech: `base.en`
+  without the hint wrote "Redease" and "fast API"; with it, and `small.en`, both were right. `distil-small.en` was tried and
+  rejected (it wrote "postgers" and ignored the hint).
+- Tests: `apps/voice/tests` (cleaning rules), `e2e/interview-voice.spec.ts` (recorded speech is heard), and
+  `e2e/interview-voice-noise.spec.ts` (40 s of clicks and hum: no answer is sent).
+- Not yet tried with a real person's voice or a real microphone; every audio test used synthetic speech and synthetic noise.
 
 ## Known limits (said plainly)
 
@@ -115,11 +136,11 @@ because abstract key points share few words with a good answer.
   checked on real documents.
 - One interview at a time on one GPU. The interviewer exists only while this PC is on and the services are running.
 - If another program takes the GPU memory, the model drops to a slower setting and replies take longer.
-- Speech recognition is `base.en`: good on clear English, weaker on strong accents and noise. Typing is always available.
+- Speech recognition is `small.en`: good on clear English, weaker on strong accents and noise. Typing is always available. Wearing headphones helps most.
 - Grading is strict and an honest estimate, not a verdict. A high score on a short answer is not possible by design.
 - Core CS has no database or object-oriented questions (the dataset has none), so those topics cannot be asked from a bank.
 
 ## Licences recorded
 
 faster-whisper MIT, Whisper weights MIT, kokoro-onnx MIT, Kokoro-82M Apache-2.0, Qwen3 Apache-2.0, LangGraph MIT, FastAPI
-MIT, PyJWT MIT, pypdf BSD-3, python-docx MIT. Core CS questions are CC BY-NC 4.0 (non-commercial) as already recorded.
+MIT, PyJWT MIT, pypdf BSD-3, python-docx MIT, Silero VAD MIT, @ricky0123/vad-web ISC, onnxruntime-web MIT. Core CS questions are CC BY-NC 4.0 (non-commercial) as already recorded.

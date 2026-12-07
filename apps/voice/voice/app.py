@@ -8,7 +8,7 @@ import time
 from contextlib import asynccontextmanager
 
 import jwt
-from fastapi import Depends, FastAPI, File, Header, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel
 
@@ -69,19 +69,21 @@ def _engine():
 
 
 @app.post("/stt")
-async def stt(file: UploadFile = File(...), _: str = Depends(who)):
+async def stt(file: UploadFile = File(...), hint: str = Form(""), _: str = Depends(who)):
     eng = _engine()
     raw = await file.read(CFG.max_audio_bytes + 1)
     if len(raw) > CFG.max_audio_bytes:
         raise HTTPException(413, "That recording is too long")
     if len(raw) < 200:
         return {"text": "", "ms": 0, "audio_s": 0}
+    # words from the job and the resume, so names like Postgres or Kubernetes are heard right. Only plain words are kept.
+    hint = " ".join(re.findall(r"[A-Za-z0-9+#.'-]{2,30}", hint))[:300]
     async with app.state.stt_lock:
         try:
             secs = await asyncio.to_thread(eng.duration, raw)
             if secs > CFG.max_audio_seconds:
                 raise HTTPException(413, "That recording is too long")
-            text, took = await asyncio.wait_for(asyncio.to_thread(eng.transcribe, raw), 60)
+            text, took = await asyncio.wait_for(asyncio.to_thread(eng.transcribe, raw, hint), 60)
         except HTTPException:
             raise
         except Exception:  # noqa: BLE001

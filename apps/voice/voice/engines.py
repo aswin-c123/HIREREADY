@@ -9,6 +9,7 @@ import numpy as np
 import soundfile as sf
 
 from .config import CFG
+from .transcript import clean_text, keep_segment
 
 
 def silent_wav(seconds: float = 0.3, sr: int = 24000) -> bytes:
@@ -22,7 +23,7 @@ class FakeEngines:
     ready = True
     fake = True
 
-    def transcribe(self, raw: bytes) -> tuple[str, float]:
+    def transcribe(self, raw: bytes, hint: str = "") -> tuple[str, float]:
         return "I used a hash map because lookups are constant time on average.", 0.0
 
     def speak(self, text: str) -> bytes:
@@ -52,11 +53,19 @@ class Engines:
                 return c.duration / 1_000_000
             return 0.0
 
-    def transcribe(self, raw: bytes) -> tuple[str, float]:
+    def transcribe(self, raw: bytes, hint: str = "") -> tuple[str, float]:
         t = time.perf_counter()
-        segs, _ = self.stt.transcribe(io.BytesIO(raw), language="en", beam_size=1, vad_filter=True,
-                                      condition_on_previous_text=False, temperature=0.0)
-        text = " ".join(s.text.strip() for s in segs).strip()
+        # The engine's own voice detector drops the silence. If a piece still decodes badly it is tried again with a
+        # little randomness, and a piece it is unsure about is dropped, so noise does not turn into words.
+        segs, _ = self.stt.transcribe(
+            io.BytesIO(raw), language="en", beam_size=1, vad_filter=True,
+            vad_parameters={"threshold": 0.5, "min_speech_duration_ms": 200, "min_silence_duration_ms": 500, "speech_pad_ms": 250},
+            condition_on_previous_text=False, temperature=[0.0, 0.2, 0.4],
+            compression_ratio_threshold=2.0, log_prob_threshold=-1.0, no_speech_threshold=0.6,
+            hotwords=hint or None,
+        )
+        kept = [s.text.strip() for s in segs if keep_segment(s.no_speech_prob, s.avg_logprob, s.compression_ratio)]
+        text = clean_text(" ".join(x for x in kept if x), hint)
         return text, time.perf_counter() - t
 
     def speak(self, text: str) -> bytes:

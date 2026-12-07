@@ -8,6 +8,23 @@ import { api, ApiError } from "@/lib/api";
 import { type Interview, type Line, streamTurn, type TurnView } from "@/lib/interview";
 import { clauses, Listener, Speaker, speechToText } from "@/lib/voice";
 
+/** Names from the role, the job's requirements, the topics and the resume claims: technical words a speech engine mishears. */
+function vocabulary(d: Interview): string {
+  const words = new Set<string>();
+  const add = (t: string, midSentenceOnly = false) =>
+    t.split(/[\s,;:()/]+/).forEach((w, i) => {
+      const x = w.replace(/^[^A-Za-z0-9+#]+|[^A-Za-z0-9+#]+$/g, "");
+      if (x.length < 2 || x.length > 30) return;
+      if (midSentenceOnly && (i === 0 || !/^[A-Z]|[0-9+#]/.test(x))) return;
+      words.add(x);
+    });
+  add(d.role ?? "");
+  d.analysis?.requirements?.forEach((r) => add(r.name));
+  d.topics.filter((t) => t.enabled).forEach((t) => add(t.title));
+  d.analysis?.claims?.forEach((c) => add(c, true));
+  return [...words].join(" ").slice(0, 300);
+}
+
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 
@@ -47,6 +64,7 @@ export function Room({ id }: { id: string }) {
   const acks = useRef<AudioBuffer[]>([]);
   const ackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const curRef = useRef<TurnView | null>(null);
+  const hintRef = useRef(""); // the job's own words, so the speech engine hears "Kubernetes" and not "communities"
   const sendRef = useRef<(b: { turn_id: string; answer: string; answer_ms: number }) => Promise<void>>(async () => {});
 
   const finish = useCallback(() => {
@@ -140,6 +158,7 @@ export function Room({ id }: { id: string }) {
         if (!alive) return;
         if (d.status !== "active") return finish();
         setIv(d);
+        hintRef.current = vocabulary(d);
         setLines(d.transcript);
         setCur(d.current);
         curRef.current = d.current;
@@ -166,13 +185,18 @@ export function Room({ id }: { id: string }) {
 
   const isVoice = iv?.mode === "voice";
 
+  // keyboard sounds are not an answer: while the person types, the microphone is closed
+  useEffect(() => {
+    listener.current?.setMuted(typing);
+  }, [typing, started]);
+
   async function begin() {
     setMicErr("");
     const c = curRef.current;
     if (!c) return;
     const sp = new Speaker(() => listener.current?.audio);
     const l = new Listener({
-      onLevel: (r, loud) => setLevel(loud ? Math.min(1, r * 12) : 0),
+      onLevel: (p, loud) => setLevel(loud ? p : 0),
       onSpeechStart: () => {
         setHearing(true);
         began.current = Date.now();
@@ -180,17 +204,13 @@ export function Room({ id }: { id: string }) {
       },
       onSegment: (wav) => {
         segs.current.push(
-          speechToText(wav).then((t) => {
+          speechToText(wav, hintRef.current).then((t) => {
             if (t) setHeard((h) => (h ? h + " " + t : t));
             return t;
           }, () => ""),
         );
       },
       onEnd: () => void endOfAnswer(),
-      onBargeIn: () => {
-        sp.stop();
-        l.setPlaying(false);
-      },
     });
     sp.onState = (p) => {
       setTalking(p);

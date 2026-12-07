@@ -21,7 +21,7 @@ _load_env()
 class Config:
     secret: str = os.environ.get("API_JWT_SECRET", "")
     fake: bool = os.environ.get("VOICE_FAKE") == "1"
-    stt_model: str = os.environ.get("STT_MODEL", "base.en")
+    stt_model: str = os.environ.get("STT_MODEL", "small.en")
     tts_model: str = os.environ.get("TTS_MODEL", str(ROOT / "models" / "kokoro-v1.0.int8.onnx"))
     tts_voices: str = os.environ.get("TTS_VOICES", str(ROOT / "models" / "voices-v1.0.bin"))
     voice: str = os.environ.get("TTS_VOICE", "af_heart")

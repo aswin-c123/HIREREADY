@@ -36,7 +36,9 @@ Ryzen 5 7535HS, 15 GB RAM and an RTX 3050 with 4 GB (see `docs/interview-part0-r
    `cd apps/voice && python -m venv .venv && .venv/Scripts/python -m pip install -r requirements.txt`. Put the Kokoro files
    `kokoro-v1.0.int8.onnx` and `voices-v1.0.bin` (Apache-2.0, from the kokoro-onnx releases) in `apps/voice/models/`.
    Then `.venv/Scripts/python -m uvicorn voice.app:app --host 127.0.0.1 --port 8100`. The first start downloads the
-   Whisper `base.en` model. Without this service the setup page offers typing only.
+   Whisper `small.en` model (about 500 MB; set `STT_MODEL=base.en` for a faster, less accurate one). Without this
+   service the setup page offers typing only. The browser's voice detector files are copied into `apps/web/public/vad`
+   by `npm run dev` and `npm run build` (`scripts/copy-vad.mjs`); run `npm install` first.
 4. The API reads `BRAIN_URL`, `VOICE_URL` and `INTERVIEW_MAX_ACTIVE` (default 1, because one GPU serves one interview at
    a time). The web app reaches the voice service through `VOICE_INTERNAL_URL` (default http://localhost:8100).
 5. Brain and voice check the same signed token and shared secret (`API_JWT_SECRET`) as the API.
@@ -44,7 +46,9 @@ Ryzen 5 7535HS, 15 GB RAM and an RTX 3050 with 4 GB (see `docs/interview-part0-r
 Brain tests: `cd apps/brain && .venv/Scripts/python -m pytest`. Quality run against the real model (about 5 minutes):
 `.venv/Scripts/python -m evalset.run_eval`; the result is written to `evalset/last_run.json`.
 Interview end-to-end tests: `cd apps/web && npx playwright test e2e/interview.spec.ts` (needs the brain and Ollama) and
-`e2e/interview-voice.spec.ts` (also needs the voice service; a fake microphone plays a recorded answer).
+`e2e/interview-voice.spec.ts` (also needs the voice service; a fake microphone plays a recorded answer) and
+`e2e/interview-voice-noise.spec.ts` (the fake microphone plays only clicks and hum; no answer may be sent). Run them with
+`--workers=1`: only one interview can be active.
 Go integration tests with a fake brain: set `APT_TEST_DATABASE_URL` as below and run `go test ./internal/interview`.
 
 Tests:
