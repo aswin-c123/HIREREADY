@@ -51,7 +51,7 @@ func newFakeBrain() *fakeBrain {
 				grading = "none"
 			}
 			t := map[string]any{"id": i, "kind": k, "title": "Topic " + k, "source": "x", "grading": grading, "question": fmt.Sprintf("Question %d?", i),
-				"key_points": []string{"Explains it", "Gives an example", "Mentions a trade-off"}, "why": "because", "quote": nil, "requirement": nil, "reference": nil, "enabled": true}
+				"key_points": []string{"Explains it", "Gives an example", "Mentions a trade-off"}, "why": "because", "quote": nil, "requirement": nil, "reference": nil, "enabled": true, "follow_up": fmt.Sprintf("Follow-up %d?", i)}
 			if k == "corecs" {
 				t["grading"], t["reference"] = "reference", map[string]any{"bank_id": "b", "answer": "a", "explanation": "e"}
 			}
@@ -228,7 +228,7 @@ func TestInterviewFlow(t *testing.T) {
 
 	// the plan hides questions and key points from the page
 	_, v, raw := e.call("a", "GET", "/interviews/"+id, nil)
-	if strings.Contains(raw, "key_points") || strings.Contains(raw, "Question 1?") {
+	if strings.Contains(raw, "key_points") || strings.Contains(raw, "Question 1?") || strings.Contains(raw, "follow_up") || strings.Contains(raw, "Follow-up 1?") {
 		t.Fatal("the plan view leaks questions or key points")
 	}
 	if v["role"] != "Junior Backend Engineer" {

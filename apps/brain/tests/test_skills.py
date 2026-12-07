@@ -123,6 +123,14 @@ def test_the_mix_fills_the_interview(kind, n):
     assert (mix(kind, n)[0] == 0) == (kind == "hr")
 
 
+@pytest.mark.parametrize("kind", ["technical", "mixed", "hr"])
+async def test_a_thin_resume_still_gets_the_full_number_of_questions(kind):
+    thin = "Asha Rao. Final year student of computer science who likes building things and learning new tools. " * 2
+    for n in (10, 15, 20):
+        out = await make_plan(build_plan_graph(FakeLLM()), jd_text=FULL, resume_text=thin, kind=kind, n=n, seed=1)
+        assert len(out["topics"]) == n == len({t["question"] for t in out["topics"]}), (kind, n)
+
+
 async def test_a_skill_the_model_missed_still_appears_in_the_requirements():
     out = await make_plan(build_plan_graph(FakeLLM()), jd_text=SYS, resume_text=RESUME * 3, kind="technical", n=10, seed=1)
     names_ = {r["name"].lower(): r for r in out["analysis"]["requirements"]}

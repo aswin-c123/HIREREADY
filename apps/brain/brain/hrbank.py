@@ -86,6 +86,8 @@ HR: dict[str, dict] = {
         "Writes down assumptions and questions", "Makes safe progress without guessing on risky parts", "Confirms the understanding early"]},
     "motivation": {"title": "What motivates you", "question": "What kind of work gives you energy, and what drains it?", "key_points": [
         "Gives a concrete example of motivating work", "Is honest about what is harder for them", "Connects it to this role"]},
+    "change": {"title": "When plans change", "question": "Tell me about a time the plan changed late. What did you do?", "key_points": STAR},
+    "helping": {"title": "Helping a teammate", "question": "Tell me about a time you helped someone who was stuck. How did you go about it?", "key_points": STAR},
     "closing": {
         "title": "Your questions for us",
         "question": "Before we finish, do you have any questions for me?",
@@ -96,7 +98,7 @@ HR: dict[str, dict] = {
 # which HR items each interview type uses, in order of preference
 HR_ORDER = {
     "hr": ["why_role", "strengths", "teamwork", "conflict", "weakness", "failure", "pressure", "feedback", "goals", "mistake",
-           "learning", "leadership", "proud", "priorities", "unclear", "motivation"],
+           "learning", "leadership", "proud", "priorities", "unclear", "motivation", "change", "helping"],
     "technical": ["teamwork", "failure", "pressure"],
     "mixed": ["teamwork", "why_role", "conflict", "failure", "strengths", "pressure", "weakness", "goals"],
 }
