@@ -61,8 +61,6 @@ export function Room({ id }: { id: string }) {
   const spoken = useRef<{ list: string[] }>({ list: [] }); // the clauses already queued to be spoken
   const endedAt = useRef(0);
   const marks = useRef({ firstSay: 0, done: 0 });
-  const acks = useRef<AudioBuffer[]>([]);
-  const ackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const curRef = useRef<TurnView | null>(null);
   const hintRef = useRef(""); // the job's own words, so the speech engine hears "Kubernetes" and not "communities"
   const sendRef = useRef<(b: { turn_id: string; answer: string; answer_ms: number }) => Promise<void>>(async () => {});
@@ -88,10 +86,6 @@ export function Room({ id }: { id: string }) {
       done.length = 0;
     }
     for (const c of take.slice(done.length)) {
-      if (ackTimer.current) {
-        clearTimeout(ackTimer.current);
-        ackTimer.current = null;
-      }
       sp.say(c);
       done.push(c);
     }
@@ -237,12 +231,7 @@ export function Room({ id }: { id: string }) {
     speaker.current = sp;
     setStarted(true);
     setMicOn(micOk);
-    if (micOk) {
-      speakGrowing(c.question, true);
-      void Promise.all(["Mm-hm.", "Okay.", "I see."].map((t) => sp.load(t))).then((b) => {
-        acks.current = b.filter((x): x is AudioBuffer => x !== null);
-      });
-    }
+    if (micOk) speakGrowing(c.question, true);
   }
 
   async function endOfAnswer() {
@@ -264,13 +253,6 @@ export function Room({ id }: { id: string }) {
     setLines((l) => [...l, { role: "candidate", text }]);
     if (window.__ivTimings) window.__ivTimings.push({ endOfSpeechToFirstSoundMs: -1, sttWaitMs: waited });
     else window.__ivTimings = [{ endOfSpeechToFirstSoundMs: -1, sttWaitMs: waited }];
-    // if the reply is not ready quickly, a short "mm-hm" fills the pause, as a person would
-    if (acks.current.length) {
-      ackTimer.current = setTimeout(() => {
-        ackTimer.current = null;
-        speaker.current?.playBuffer(acks.current[Math.floor(Math.random() * acks.current.length)]);
-      }, 700);
-    }
     void sendRef.current({ turn_id: c.turn_id, answer: text, answer_ms: ms });
   }
 

@@ -157,3 +157,28 @@ async def test_stand_in_languages_are_not_asked_when_the_main_one_is():
     out = await make_plan(build_plan_graph(Lists()), jd_text=SYS.replace("work in C++", "work in C, C++ or Rust"), resume_text=RESUME * 3, kind="technical", n=15, seed=1)
     written = [t["title"] for t in out["topics"] if t["source"] == "Job description"]
     assert written == ["compression"]
+
+
+def test_what_the_job_names_is_asked_before_what_it_does_not():
+    jd = SYS.replace("Nice to have: Rust.", "Query and APIs. Caching matters. You run Kubernetes on AWS.")
+    got = names(skills.ladder("Senior Systems Engineer", jd, "", "senior", 9, random.Random(3)))
+    assert {"go", "db-internals", "distributed-systems", "concurrency", "caching", "rest-api", "networking", "devops", "cloud"} == set(got)
+
+
+@pytest.mark.parametrize("tier", skills.TIERS)
+def test_the_interview_starts_basic_and_climbs(tier):
+    picks = skills.ladder("Senior Systems Engineer", SYS, "", tier, 8, random.Random(4))
+    levels = [ORDER(p.question.level) for p in picks]
+    assert levels[0] == 0 and levels[-1] >= 1 and levels[-1] == max(levels)
+    if tier == "senior":
+        assert levels[-1] == 2
+
+
+def test_ten_questions_are_mostly_about_the_job():
+    assert mix("mixed", 10) == (6, 1, 1) and mix("technical", 10) == (7, 1, 0)
+
+
+def test_a_fresher_gets_the_same_core_subjects_only_easier():
+    jd = SYS.replace("Nice to have: Rust.", "Query and APIs. Caching matters. You run Kubernetes on AWS.")
+    got = names(skills.ladder("Systems Engineer", jd, "", "fresher", 6, random.Random(3)))
+    assert {"go", "db-internals", "distributed-systems"} <= set(got) and "cloud" not in got

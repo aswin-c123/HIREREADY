@@ -304,22 +304,6 @@ export class Speaker {
     this.queue.push(textToSpeech(text, signal).then((b) => { trace("tts"); return c.decodeAudioData(b).then((d) => { trace("decoded"); return d; }); }, () => null));
     void this.run();
   }
-  /** A short sound that is already decoded: it plays after what is queued and does not count as the reply. */
-  playBuffer(buf: AudioBuffer) {
-    this.queue.push(Promise.resolve(buf));
-    this.muteFirst = true;
-    void this.run();
-  }
-  private muteFirst = false;
-  async load(text: string): Promise<AudioBuffer | null> {
-    const c = this.ctx();
-    if (!c) return null;
-    try {
-      return await c.decodeAudioData(await textToSpeech(text));
-    } catch {
-      return null;
-    }
-  }
   private async run() {
     if (this.running) return;
     this.running = true;
@@ -335,8 +319,7 @@ export class Speaker {
         s.connect(c.destination);
         s.onended = () => done();
         this.src = s;
-        if (this.muteFirst) this.muteFirst = false;
-        else if (this.first) { this.first = false; this.onFirstSound?.(); }
+        if (this.first) { this.first = false; this.onFirstSound?.(); }
         s.start();
       });
     }

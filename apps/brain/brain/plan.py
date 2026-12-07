@@ -133,12 +133,9 @@ def mix(kind: str, n: int) -> tuple[int, int, int]:
     if kind == "hr":
         resume = max(1, round(body * 0.25))
         return 0, resume, body - resume
-    if kind == "technical":
-        hr = 2 if n >= 18 else 1
-        resume = 3 if n >= 18 else 2 if n >= 13 else 1
-    else:
-        hr = max(2, round(body * 0.3))
-        resume = max(1, round(body * 0.2))
+    resume = 3 if n >= 18 else 2 if n >= 13 else 1
+    # most of the interview is about the job: 10 questions give 6 (mixed) or 7 (technical) technical ones
+    hr = 0 if kind == "technical" else resume
     return body - hr - resume, resume, hr
 
 

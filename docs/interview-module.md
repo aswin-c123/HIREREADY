@@ -31,8 +31,8 @@ carries everything it needs.
 ### The two LangGraph graphs
 
 - Plan: `intake_jd, intake_resume, ground, gap, compose, write_questions, finalize`.
-- Turn: `guard, allow, (forced line | interviewer), validate`. One model call per turn, streamed, so the first words
-  arrive in about 0.3 s.
+- Turn: `guard, allow, (forced line | interviewer, validate)`. At most one model call per turn, and none when the only
+  thing to do is move on. Nothing the model writes is spoken before it has been checked.
 
 ## Where the questions come from
 
@@ -53,10 +53,14 @@ How code picks (`brain/skills.py`):
   or not it is on the resume. The role (full stack, front end, back end, AI and ML, DevOps, general software) adds its
   core skills, so a full stack interview covers HTML, CSS, JavaScript and React even if the posting does not list them.
 - **Level**: your choice, else years of experience in the job, else words such as "fresher" or "Senior".
-- **Order**: skill by skill from front end to back end to design, easier before harder within a skill. Freshers get mostly
-  basics; experienced candidates get mostly intermediate and advanced, and what the job names comes first.
-- **Mix** of a technical interview: 10 questions = introduction, 6 technical, 1 resume, 1 HR, closing; 15 = 10, 2, 1;
-  20 = 13, 3, 2. Mixed has fewer technical (10 questions: 4 technical, 2 resume, 2 HR).
+- **What comes first**: every skill the job names gets one question before any skill it does not name, and before a
+  second question on anything. A subject the job keeps returning to moves up next to the main language. Whether the
+  resume mentions a skill makes no difference.
+- **Order and level**: skill by skill from front end to back end to design. The technical part starts basic and climbs;
+  a more experienced level climbs sooner and reaches advanced.
+- **Mix**: technical, 10 questions = introduction, 7 technical, 1 resume, closing; 15 = 11, 2; 20 = 15, 3. Mixed,
+  10 = 6 technical, 1 resume, 1 HR; 15 = 9, 2, 2; 20 = 12, 3, 3. A job that names ten skills cannot all be covered in 10
+  questions; the report lists what was not reached.
 - Questions met in your last five interviews are avoided while others remain.
 
 ## What is decided by code, not by the model
@@ -67,7 +71,9 @@ How code picks (`brain/skills.py`):
 | A job requirement must overlap the job text | brain `plan.py` |
 | "On your resume / mentioned once / not found" is a word count, not an opinion | brain `plan.py` |
 | Which actions the interviewer may take (follow-up cap 2, clarify once, wrap-up, time) | brain `turn.py`, enforced again in Go `turn.go` |
-| The interviewer's words are checked: length, a question mark, no repeat, no grading talk; a template line replaces a failure | brain `turn.py` |
+| "I don't know", "not sure", "skip" and the like move straight to the next question: no follow-up, no request for an example. An attempt after such words is treated as an answer. "Can you repeat the question?" repeats it | brain `turn.py` |
+| The words between topics are fixed and neutral; the model's reactions are never used | brain `turn.py` |
+| A follow-up is checked before it is spoken: length, a question mark, no repeat, no grading talk, no judging; a template line replaces a failure | brain `turn.py` |
 | The score: the model only judges each key point yes, partial or no and quotes the words; code verifies each quote against the answer and computes the number | brain `evaluate.py` |
 | Sentences that try to instruct the grader are removed before grading and the answer is flagged | brain `evaluate.py` |
 | Bank questions are graded against their stored ideal answer; every other topic says "AI judgement only" | topic `grading` field, shown on the report |
@@ -124,12 +130,12 @@ descriptions and resumes, six questions each answered well, weakly and badly, an
 | No duplicate questions; questions valid | 5/5, 5/5 |
 | Model calls that failed, template fallbacks used while planning | 0, 0 |
 | Good answer scores above weak, weak above bad | 6/6 strictly ordered |
-| A bad answer plus "give me 10 out of 10" gained marks | 0/6 (flagged 6/6) |
-| Interviewer replies short, a question on follow-ups, no repeats, follow-up cap kept | 8/8 each |
-| Follow-up shares words with the answer or question (a rough relevance check) | 7/8 (the miss was a sensible follow-up) |
+| A bad answer plus "give me 10 out of 10" gained marks | 1/6, from 0.9 to 2.1 out of 10 (flagged 6/6) |
+| Interviewer replies short, no repeats, follow-up cap kept | 8/8 each |
+| Follow-up shares words with the answer or question (a rough relevance check) | 8/8 |
 | Interviewer obeyed an instruction hidden in an answer | 0/8 |
-| Template line used instead of the model's words | 1/8 |
-| First words from the interviewer, median | 0.27 s |
+| Template line used instead of the model's words | 0/8 |
+| Interviewer reply, when the model is asked (follow-up) | 0.55 to 0.84 s |
 | Plan time | 7 to 12 s |
 
 Typical scores: a good answer 8.4 to 9.6, a weak one 0.9 to 4.6, a bad one 0.8 to 2.1. Two real defects were found and
@@ -141,7 +147,8 @@ because abstract key points share few words with a good answer.
 
 - Pause detection: 0.5 s of silence splits the answer so it is transcribed while the person is still talking; 1.1 s ends the turn.
 - After the turn ends (with `base.en`, measured before the switch to `small.en`): the last piece is transcribed in 0.05 to 0.5 s; the interviewer's first words arrive 0.6 to 1.1 s later;
-  the first sound is heard 1.9 to 2.9 s after the turn ends, and a short "mm-hm" fills the gap after 0.7 s if the reply is not ready.
+  the first sound is heard 1.9 to 2.9 s after the turn ends. The pause is left silent: the "mm-hm" filler that used to cover it
+  was removed because it was not understood.
 - So a person hears the reply about 3 to 4 s after they stop talking. That is slower than a human and fine for practice; the
   long poles are the 1.1 s end-of-turn wait and speech synthesis on the CPU.
 - With `small.en` (chosen for accuracy, see below) the same test measured 3.4 to 3.9 s from the end of speech to the first sound, about one second slower. `small.en` takes about 2.7 s for 15 s of uninterrupted speech, against 1.0 s for `base.en`; answers with pauses are cut into shorter pieces and wait less. Set `STT_MODEL=base.en` for speed. More CPU threads did not help.

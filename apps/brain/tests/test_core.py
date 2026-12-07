@@ -9,7 +9,7 @@ from brain.llm import extract_say
 from brain.plan import build_plan_graph, make_plan
 from brain.report import build_report
 from brain.textutil import best_line, looks_like_injection, norm, quote_in
-from brain.turn import build_turn_graph, decide_allowed, run_turn, validate_say
+from brain.turn import build_turn_graph, decide_allowed, is_skip, run_turn, validate_say
 
 from samples import JD, RESUME
 
@@ -69,6 +69,53 @@ def test_followups_are_capped_at_two():
 def test_tiny_answer_is_clarified_once_then_moves_on():
     assert decide_allowed(_state(answer="yes", clarifies_used=0))[0] == ["clarify"]
     assert decide_allowed(_state(answer="yes", clarifies_used=1))[0] == ["next_topic"]
+
+
+@pytest.mark.parametrize("answer", [
+    "I don't know", "I don't know.", "I dont know", "I do not know about that", "not sure, sorry", "no idea", "Um, I have no idea.",
+    "interface in Go I don't know", "I don't know. I don't know.", "I haven't used Kubernetes", "skip", "Can we skip this one please",
+    "next question", "I can't remember", "Sorry, I'm not familiar with Raft",
+])
+def test_saying_you_do_not_know_moves_straight_on(answer):
+    assert is_skip(answer)
+    assert decide_allowed(_state(answer=answer)) == (["next_topic"], 2)
+
+
+@pytest.mark.parametrize("answer", [
+    "I would use a skip list for that", "I'm not sure, but I think it is a hash map",
+    "I don't know the exact API but I would put a mutex around the shared map and test it with the race detector",
+    "We never used a cache because the table was small and an index was enough", "yes",
+])
+def test_an_attempt_is_not_a_skip(answer):
+    assert not is_skip(answer)
+
+
+@pytest.mark.parametrize("answer", ["I don't know.", "I don't know", "not sure"])
+async def test_after_i_do_not_know_the_next_question_comes_without_echo_or_pressing(answer):
+    says, res = await _turn(_state(answer=answer))
+    assert res["action"] == "next_topic" and res["say"].endswith("Q2?")
+    assert "know" not in res["say"].lower() and "example" not in res["say"].lower()
+    assert [e["text"] for e in says] == [res["say"]]
+
+
+async def test_asking_to_repeat_gets_the_question_again():
+    _, res = await _turn(_state(answer="Sorry, can you repeat the question?"))
+    assert res["action"] == "clarify" and res["say"].endswith("Q1?")
+
+
+async def test_the_models_words_are_never_used_to_move_on_or_spoken_unchecked():
+    class Rude(FakeLLM):
+        def __init__(self, action, say):
+            self.action, self.words = action, say
+
+        async def stream_json(self, name, messages, schema, **kw):
+            from brain.llm import Trace
+            yield ("say", self.words)
+            yield ("final", {"action": self.action, "say": self.words}, Trace(name, 1, "x", 0, True))
+
+    for action, words_ in [("next_topic", "That doesn't seem right."), ("follow_up", "That doesn't seem right. Why did you do it?")]:
+        events = [e async for e in run_turn(build_turn_graph(Rude(action, words_)), _state())]
+        assert all("seem right" not in e.get("text", e.get("say", "")) for e in events), action
 
 
 def test_closing_always_wraps_up():
@@ -139,7 +186,7 @@ async def test_turn_survives_model_failure():
             yield  # pragma: no cover
 
     graph = build_turn_graph(Down())
-    events = [e async for e in run_turn(graph, _state(followups_used=2))]
+    events = [e async for e in run_turn(graph, _state())]
     res = events[-1]
     assert res["action"] == "next_topic" and res["say"].endswith("Q2?") and "model_failed" in res["flags"]
 
@@ -260,8 +307,23 @@ def test_report_is_computed_without_a_model():
     reqs = [{"name": "SQL", "must_have": True, "state": "shown", "note": "x"}, {"name": "Docker", "must_have": False, "state": "not_found", "note": "Not on your resume"}]
     r = build_report(topics=topics, turns=turns, requirements=reqs, claims=["Built it for users"], minutes=12, planned_minutes=20)
     assert r["overall"] == 5.5 and r["questions_graded"] == 2
-    assert {f["name"]: f["state"] for f in r["fit"]} == {"SQL": "weak", "Docker": "not_shown"}
+    assert {f["name"]: f["state"] for f in r["fit"]} == {"SQL": "weak", "Docker": "not_asked"}
+    assert all("resume" not in f["note"].lower() for f in r["fit"])
     assert any("SQL" in s["text"] for s in r["next_steps"])
+
+
+def test_report_knows_which_job_topics_were_asked_whatever_their_wording():
+    topics = [{"id": 0, "kind": "jd", "title": "Database internals", "requirement": "Database internals"},
+              {"id": 1, "kind": "jd", "title": "Distributed systems", "requirement": "Distributed systems"}]
+    ev = {"score": 2, "accuracy": 2, "communication": 5, "stats": {}, "missing": []}
+    turns = [{"topic_id": 0, "answered": True, "eval": ev}, {"topic_id": 1, "answered": True, "eval": None}]
+    reqs = [{"name": n, "must_have": True, "state": "not_found", "note": "Not on your resume"}
+            for n in ["Kubernetes", "Go", "C++", "database internals", "on-disk layout", "distributed systems"]]
+    fit = {f["name"]: (f["state"], f["note"]) for f in build_report(topics=topics, turns=turns, requirements=reqs, claims=[], minutes=5, planned_minutes=10)["fit"]}
+    assert fit["database internals"][0] == fit["on-disk layout"][0] == "weak"
+    assert fit["distributed systems"] == ("not_asked", "Asked, not graded")
+    assert fit["Kubernetes"] == ("not_asked", "Not covered in this interview")
+    assert "C++" not in fit
 
 
 # ---------- resume files ----------

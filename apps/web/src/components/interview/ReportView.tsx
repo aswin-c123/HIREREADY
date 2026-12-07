@@ -6,7 +6,7 @@ import { LoadError, Loading } from "@/components/States";
 import { api, ApiError } from "@/lib/api";
 import { GRADING_LABEL, type Report, type TopicReport } from "@/lib/interview";
 
-const FIT: Record<string, string> = { strong: "Strong", partial: "Partly there", weak: "Weak", not_asked: "Not asked", not_shown: "Not on your resume" };
+const FIT: Record<string, string> = { strong: "Strong", partial: "Partly there", weak: "Weak", not_asked: "Not asked", not_shown: "Not asked" }; // not_shown: reports saved before 2026-12-07
 const fix = (n: number | null | undefined) => (n === null || n === undefined ? "n/a" : n.toFixed(1));
 
 export function ReportView({ id }: { id: string }) {
@@ -78,7 +78,7 @@ export function ReportView({ id }: { id: string }) {
             {rep.fit.map((f) => (
               <li key={f.name} style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: "4px 16px" }}>
                 <span><strong style={{ fontWeight: 500 }}>{f.name}</strong> <span className="muted" style={{ fontSize: 14 }}>{f.note}</span></span>
-                <span className={f.state === "strong" ? "ok" : f.state === "weak" || f.state === "not_shown" ? "bad" : "ink2"}>{FIT[f.state] ?? f.state}</span>
+                <span className={f.state === "strong" ? "ok" : f.state === "weak" ? "bad" : "ink2"}>{FIT[f.state] ?? f.state}</span>
               </li>
             ))}
           </ul>

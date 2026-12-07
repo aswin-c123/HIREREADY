@@ -4,6 +4,7 @@ from __future__ import annotations
 from statistics import mean
 from typing import Any
 
+from . import skills
 from .textutil import trim_words
 
 TECH = {"resume", "jd", "dsa", "corecs"}
@@ -27,23 +28,33 @@ def build_report(*, topics: list[dict], turns: list[dict], requirements: list[di
         tp = by_id.get(t["topic_id"], {})
         by_topic.append({"name": tp.get("title", "Question"), "score": t["eval"]["score"], "kind": tp.get("kind", "")})
 
+    # a question counts for a requirement when it carries its name or is about the same bank skill ("Database
+    # internals" answers "storage internals"). Whether the resume mentions it plays no part.
+    skill_ids = {s.name.lower(): s.id for s in skills.bank().values()}
+
+    def about(t: dict, name: str, wanted: set[str]) -> bool:
+        mine = str(by_id.get(t["topic_id"], {}).get("requirement") or "").lower()
+        return bool(mine) and (mine == name.lower() or skill_ids.get(mine) in wanted)
+
+    has_main_language = any(sid in skills.LANGUAGES for r in requirements for sid in skills.skill_of(r["name"]))
     fit = []
     for r in requirements:
-        mine = [t["eval"]["score"] for t in graded if by_id.get(t["topic_id"], {}).get("requirement") == r["name"]]
+        wanted = set(skills.skill_of(r["name"]))
         if r["state"] == "soft":
-            soft = [t["eval"]["score"] for t in graded if by_id.get(t["topic_id"], {}).get("kind") == "hr"]
-            mine = soft
-            note = "Judged from your teamwork and behaviour answers" if soft else "Not asked in this interview"
-        elif mine:
-            note = r["note"]
+            asked = [t for t in turns if by_id.get(t["topic_id"], {}).get("kind") == "hr"]
         else:
-            note = r["note"] + ". Not asked in this interview"
+            asked = [t for t in turns if about(t, r["name"], wanted)]
+        mine = [t["eval"]["score"] for t in asked if t in graded]
         if mine:
             s = mean(mine)
             state = "strong" if s >= 7 else ("partial" if s >= 4.5 else "weak")
+            note = "Judged from your teamwork and behaviour answers" if r["state"] == "soft" else f"{len(mine)} question{'s' if len(mine) > 1 else ''}"
         else:
-            state = "not_asked" if r["state"] != "not_found" else "not_shown"
+            if not asked and has_main_language and r["name"].lower() in skills.OTHER_LANGUAGES:
+                continue  # "Go, or else C or Rust": the stand-ins are not a gap
+            state, note = "not_asked", ("Asked, not graded" if asked else "Not covered in this interview")
         fit.append({"name": r["name"], "state": state, "note": note, "resume": r["state"]})
+    fit.sort(key=lambda f: f["state"] == "not_asked")
 
     steps: list[dict] = []
     for t in sorted(graded, key=lambda x: x["eval"]["score"])[:2]:
@@ -60,6 +71,10 @@ def build_report(*, topics: list[dict], turns: list[dict], requirements: list[di
         if r["state"] == "not_found":
             steps.append({"text": f"The job asks for {r['name']}, and it is not on your resume. If you have used it, add it; if not, it is worth learning.", "label": "", "href": ""})
             break
+
+    left = [f["name"] for f in fit if f["note"] == "Not covered in this interview"]
+    if left and len(topics) < 20:
+        steps.append({"text": f"Not reached this time: {', '.join(left[:6])}. A 15 or 20 question interview covers more of the job.", "label": "", "href": ""})
 
     return {
         "overall": round(mean(scores), 1) if scores else None,

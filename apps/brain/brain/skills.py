@@ -164,18 +164,11 @@ def level_tier(chosen: str, role: str, jd_text: str, model_level: str) -> tuple[
 
 
 # --------------------------------------------------------------------------------------------- choosing
-# A skill asked once: the level moves along this cycle as the interview goes from skill to skill.
-_SINGLE = {
-    "fresher": ("basic", "basic", "basic", "intermediate"),
-    "mid": ("basic", "intermediate", "intermediate", "advanced"),
-    "senior": ("intermediate", "advanced", "intermediate", "advanced"),
-}
-# A skill asked several times climbs: the 1st, 2nd, 3rd and 4th question about it.
-_DEPTH = {
-    "fresher": ("basic", "intermediate", "basic", "advanced"),
-    "mid": ("basic", "intermediate", "advanced", "intermediate"),
-    "senior": ("intermediate", "advanced", "advanced", "intermediate"),
-}
+# The technical part runs from basic to advanced. These are the points (as a share of it) where it steps up to
+# intermediate and then to advanced, so a more experienced interview climbs sooner and further.
+_STEPS = {"fresher": (0.7, 1.0), "mid": (0.3, 0.7), "senior": (0.2, 0.6)}
+# what a role takes for granted even when the job does not spell it out
+_BASICS = {("full stack", "fresher"): ["html"], ("front end", "fresher"): ["html", "css"]}
 
 
 @dataclass(frozen=True)
@@ -225,18 +218,22 @@ def ladder(role: str, jd_text: str, resume_text: str, tier: str, slots: int, rng
     optional = [f.id for f in find_skills(jd_text) if f.optional]
 
     asked = {f.id: f for f in find_skills(jd_text)}
-    if tier == "senior":  # an experienced interview follows the job: what it names comes before the role's usual list
-        core = sorted(core, key=lambda c: (c not in asked, core.index(c)))
 
-    # which skills: a short interview goes wide, a longer one also goes deep on what the job stresses
-    width = slots if slots <= 6 else min(9, round(slots * 0.7))
-    k_extra = min(len(extra), max(1, width // 3))
-    chosen = list(dict.fromkeys(core[: max(1, width - k_extra)] + extra[:k_extra]))
-    for more in (core, extra, optional, FUNDAMENTALS):
-        for sid in more:
-            if len(chosen) < width and sid not in chosen:
-                chosen.append(sid)
-    chosen = chosen[:slots]
+    # which skills: what the job names comes first, one question each, before anything it does not name. Among those,
+    # the role's own order leads, and a subject the job keeps coming back to moves up next to the main language.
+    named = [sid for sid in dict.fromkeys(core + extra) if sid in asked and not asked[sid].optional]
+    named += [sid for sid in _BASICS.get((family, tier), []) if sid not in named]
+    # the level changes how hard the questions are, not what matters in the role: a skill that is only on the
+    # experienced list still comes before one on no list ("distributed systems" before "cloud" in a back end job)
+    deep = role_family(role, jd_text)[1]["senior"]
+    rank = {sid: float(core.index(sid)) if sid in core else float(len(core) + (deep.index(sid) if sid in deep else len(deep))) for sid in named}
+    for sid in named:
+        if sid in asked and asked[sid].count >= 3 and sid not in LANGUAGES:
+            rank[sid] = min(rank[sid], 0.5)
+    named.sort(key=lambda sid: (rank[sid], not (sid in asked and asked[sid].strong), -(asked[sid].count if sid in asked else 0)))
+
+    width = slots if slots <= 6 else min(slots, max(len(named), min(9, round(slots * 0.7))))
+    chosen = list(dict.fromkeys(named + core + optional + FUNDAMENTALS))[:width]
 
     # the extra questions: what the job calls strong or names most, then the role's most important
     def weight(sid: str) -> tuple:
@@ -264,14 +261,12 @@ def ladder(role: str, jd_text: str, resume_text: str, tier: str, slots: int, rng
             left -= 1
 
     picks: list[Pick] = []
-    singles = 0
+    up, top = _STEPS[tier]
     for sid in sorted(chosen, key=lambda x: bank()[x].order):
         sk = bank()[sid]
-        if counts[sid] == 1:
-            levels = [_SINGLE[tier][singles % 4]]
-            singles += 1
-        else:
-            levels = [_DEPTH[tier][i % 4] for i in range(counts[sid])]
+        share = len(picks) / slots
+        start = 0 if share < up else 1 if share < top else 2
+        levels = [LEVELS[min(2, start + i)] for i in range(counts[sid])]  # a second question on a skill digs deeper
         mine: list[Question] = []
         for lv in levels:
             q = _choose(sk, lv, mine, avoid, rng)

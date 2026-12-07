@@ -233,7 +233,7 @@ func fallbackResult(topics []Topic, enabled []int, pos int) TurnResult {
 	if pos >= len(enabled)-1 || topics[enabled[pos]].Kind == "closing" {
 		return TurnResult{Action: "wrap_up", Say: "Thank you, that is everything from me. I will prepare your feedback now."}
 	}
-	return TurnResult{Action: "next_topic", TargetIdx: pos + 1, Say: "Thanks for that. " + topics[enabled[pos+1]].Question}
+	return TurnResult{Action: "next_topic", TargetIdx: pos + 1, Say: "Alright. " + topics[enabled[pos+1]].Question}
 }
 
 // enforceRules checks the brain's choice against the rules that must always hold, whatever the model said.
