@@ -257,3 +257,28 @@ def test_the_downloaded_file_reads_back_whole(doc, wanted, make):
     assert [b["text"] for b in score.bullets(back)] == [b["text"] for b in score.bullets(doc)]
     assert lost_words("\n".join(doc_lines(doc)), back) == []
     assert score.score(back, wanted, ROLE)["total"] == score.score(doc, wanted, ROLE)["total"]
+
+
+# ---------------------------------------------------------------------------------------------- over HTTP
+def test_the_endpoints_work_end_to_end_without_a_model():
+    from fastapi.testclient import TestClient
+
+    from brain.app import app
+    from brain.config import CFG
+
+    with TestClient(app) as client:
+        head = {"X-Internal-Key": CFG.secret}
+        read = client.post("/resume/read", headers=head, files={"file": ("cv.docx", render.to_docx(parse(RESUME)))}).json()
+        assert read["lost"] == 0 and read["mime"].endswith("wordprocessingml.document")
+        got = client.post("/resume/analyze", headers=head, json={"doc": read["doc"], "jd_text": JOB}).json()
+        assert got["role"] == "Backend Developer" and got["units"][0] == "summary" and got["ceiling"] > got["score"]["total"]
+        base = {"doc": read["doc"], "keywords": got["keywords"], "role": got["role"]}
+        written = client.post("/resume/write", headers=head, json={**base, "unit": "summary"}).json()
+        items = got["suggestions"] + written["suggestions"]
+        view = client.post("/resume/preview", headers=head, json={**base, "suggestions": items, "choices": {"on": {"summary": []}}}).json()
+        assert view["changed"] == ["summary"] and view["score"]["total"] >= got["score"]["total"]
+        out = client.post("/resume/render", headers=head, json={"doc": view["doc"], "format": "pdf"})
+        assert out.content[:5] == b"%PDF-"
+        bad = client.post("/resume/analyze", headers=head, json={"doc": read["doc"], "jd_text": "We are a friendly team that loves good food and long walks together."})
+        assert bad.status_code == 422 and bad.json()["error"]["code"] == "no_skills"
+        assert client.post("/resume/read", headers=head, files={"file": ("x.pdf", b"nonsense")}).status_code == 422

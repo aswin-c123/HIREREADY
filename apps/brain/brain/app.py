@@ -19,6 +19,7 @@ from .fake import FakeLLM
 from .llm import LLM, LLMError
 from .plan import build_plan_graph, make_plan
 from .report import build_report
+from .resume import api as resume_api
 from .turn import build_turn_graph, run_turn
 
 
@@ -109,6 +110,9 @@ class ReportReq(BaseModel):
     claims: list[str] = []
     minutes: float = 0
     planned_minutes: float = 0
+
+
+app.include_router(resume_api.router, dependencies=[Depends(authed)])
 
 
 @app.get("/health")
