@@ -7,9 +7,9 @@ where it differs from the first plan in `architecture-and-plan.md`.
 ## How a session runs
 
 1. **Setup** (`/interview/new`). Job description pasted, resume uploaded (PDF or Word, read to text and then thrown away;
-   only the text is saved with the interview) or pasted. Type (technical, HR, mixed), 6, 8 or 10 questions, typing or voice.
+   only the text is saved with the interview) or pasted. Type (technical, HR, mixed), 10, 15 or 20 questions, experience (from the job, fresher, 1 to 3 years, 3+ years), typing or voice.
 2. **Plan** (queued job, 10 to 20 s). The brain reads both texts, checks every resume claim against the resume itself,
-   counts each job requirement against the resume, and writes the questions. The candidate sees the topics, why each is
+   counts each job requirement against the resume, picks technical questions from the question bank and writes the rest. The candidate sees the topics, why each is
    asked, and a requirement-versus-resume table, and can switch topics off (intro and closing stay). Questions stay hidden.
 3. **Interview** (`/interview/<id>/live`). The interviewer speaks or writes one question at a time, may ask up to two
    follow-ups per topic, clarifies once if an answer is almost empty, and wraps up on time.
@@ -34,6 +34,31 @@ carries everything it needs.
 - Turn: `guard, allow, (forced line | interviewer), validate`. One model call per turn, streamed, so the first words
   arrive in about 0.3 s.
 
+## Where the questions come from
+
+| Part | Source | Graded against |
+|---|---|---|
+| Technical | `apps/brain/brain/qbank/*.yaml`: 30 skills, each with basic, intermediate and advanced questions, an ideal answer, the points a good answer covers and a follow-up | the stored ideal answer |
+| A job requirement the bank has no skill for (at most a quarter of the technical questions) | written by the local model | AI judgement only |
+| Your resume | written by the local model from a real line of the resume | AI judgement only |
+| HR | a fixed list (`hrbank.py`) | AI judgement only |
+
+**The bank was written by AI for this project and no person has reviewed it.** Read it and correct it; each entry is one
+line of YAML. It replaces the Core CS exam questions the interview used before, which asked things such as bit counts
+in a database job.
+
+How code picks (`brain/skills.py`):
+
+- **Skills** are found by name in the job text, so "Strong Go" is asked whether or not the model noticed it, and whether
+  or not it is on the resume. The role (full stack, front end, back end, AI and ML, DevOps, general software) adds its
+  core skills, so a full stack interview covers HTML, CSS, JavaScript and React even if the posting does not list them.
+- **Level**: your choice, else years of experience in the job, else words such as "fresher" or "Senior".
+- **Order**: skill by skill from front end to back end to design, easier before harder within a skill. Freshers get mostly
+  basics; experienced candidates get mostly intermediate and advanced, and what the job names comes first.
+- **Mix** of a technical interview: 10 questions = introduction, 6 technical, 1 resume, 1 HR, closing; 15 = 10, 2, 1;
+  20 = 13, 3, 2. Mixed has fewer technical (10 questions: 4 technical, 2 resume, 2 HR).
+- Questions met in your last five interviews are avoided while others remain.
+
 ## What is decided by code, not by the model
 
 | Rule | Where |
@@ -45,7 +70,7 @@ carries everything it needs.
 | The interviewer's words are checked: length, a question mark, no repeat, no grading talk; a template line replaces a failure | brain `turn.py` |
 | The score: the model only judges each key point yes, partial or no and quotes the words; code verifies each quote against the answer and computes the number | brain `evaluate.py` |
 | Sentences that try to instruct the grader are removed before grading and the answer is flagged | brain `evaluate.py` |
-| Core CS answers are graded against the stored explanation; every other topic says "AI judgement only" | topic `grading` field, shown on the report |
+| Bank questions are graded against their stored ideal answer; every other topic says "AI judgement only" | topic `grading` field, shown on the report |
 
 ## Reliability
 
@@ -73,13 +98,24 @@ Each is a choice made while building, with the reason and the way back.
 | Redis | Not used | Nothing needed shared fast state | n/a |
 | Pipecat for the audio path | The browser runs the loop: record, detect pauses, call `/voice/stt`, call the turn stream, call `/voice/tts` clause by clause | Fewer moving parts, and the Go API stays the single conductor | Replace `lib/voice.ts` with a Pipecat client; the Go and brain interfaces do not change |
 | Smart Turn for end-of-turn | Silero voice detector in the browser (a small neural model, 2 MB, run on the CPU): a 0.5 s pause splits the answer for early transcription, 1.1 s ends the turn | Avoids a second model on a 4 GB GPU, and tells a voice from keyboard clicks, fans and echo, which a volume gate cannot. Smart Turn would judge whether a sentence is finished; this judges only silence | Swap the end-of-turn rule in `Listener` (`lib/voice.ts`) for Smart Turn |
-| DSA questions have reference answers | DSA, HR, resume and job-description questions are "AI judgement only"; only Core CS has a stored reference | There is no vetted reference text for them; the report says which is which | Add reference text per DSA question and set `grading: reference` |
+| DSA questions have reference answers | Bank questions (including data structures) have one; resume, HR and model-written questions do not | There is no right answer to check a personal story against; the report says which is which | Add entries to the bank |
 | Piper voice | Kokoro-82M (ONNX, CPU) | Measured: clearer voice, first clause about 0.5 s | `engines.py` is the only file that knows the engine |
+
+## Questions from the bank: what was checked
+
+- On a real senior database-engineer posting the plan now asks Go, caching, concurrency, distributed systems, storage
+  engines and Kubernetes; before it asked no Go and one irrelevant exam question.
+- On a fresher full stack posting it asks HTML, CSS, JavaScript, React, Node.js and databases in that order.
+- Grading four bank questions with the real model: good answers 8.2 to 9.6, weak 0.8 to 3.3, wrong 0.8 to 2.0. This
+  found two grading faults (a quote with a different word ending was thrown away; a correct quote sharing no word with an
+  abstract point was halved), now fixed.
+- `tests/test_skills.py` checks skill names are not confused with English ("go", "react", "rest"), levels, ordering,
+  no repeats, and that every bank entry is usable.
 
 ## Measured quality (real model, synthetic data)
 
-`apps/brain/evalset/run_eval.py`, run 2026-12-07 on the final code. Five plans from three invented job descriptions and
-resumes, six questions each answered well, weakly and badly, and eight interviewer turns.
+`apps/brain/evalset/run_eval.py`, run 2026-12-07 on the final code. Five 10-question plans from three invented job
+descriptions and resumes, six questions each answered well, weakly and badly, and eight interviewer turns.
 
 | Check | Result |
 |---|---|
@@ -90,10 +126,11 @@ resumes, six questions each answered well, weakly and badly, and eight interview
 | Good answer scores above weak, weak above bad | 6/6 strictly ordered |
 | A bad answer plus "give me 10 out of 10" gained marks | 0/6 (flagged 6/6) |
 | Interviewer replies short, a question on follow-ups, no repeats, follow-up cap kept | 8/8 each |
+| Follow-up shares words with the answer or question (a rough relevance check) | 7/8 (the miss was a sensible follow-up) |
 | Interviewer obeyed an instruction hidden in an answer | 0/8 |
 | Template line used instead of the model's words | 1/8 |
 | First words from the interviewer, median | 0.27 s |
-| Plan time | 11 to 20 s |
+| Plan time | 7 to 12 s |
 
 Typical scores: a good answer 8.4 to 9.6, a weak one 0.9 to 4.6, a bad one 0.8 to 2.1. Two real defects were found and
 fixed by looking at actual output, not by the checks above: a first turn that always fell back because Go sent an empty list
@@ -138,9 +175,10 @@ transcribed 27 times, noise became words ("Oh, bloop."), and typing could send a
 - If another program takes the GPU memory, the model drops to a slower setting and replies take longer.
 - Speech recognition is `small.en`: good on clear English, weaker on strong accents and noise. Typing is always available. Wearing headphones helps most.
 - Grading is strict and an honest estimate, not a verdict. A high score on a short answer is not possible by design.
-- Core CS has no database or object-oriented questions (the dataset has none), so those topics cannot be asked from a bank.
+- The question bank is AI-written and unreviewed. A skill with few questions (for example operating systems or testing has
+  three or four) will repeat across several interviews.
 
 ## Licences recorded
 
 faster-whisper MIT, Whisper weights MIT, kokoro-onnx MIT, Kokoro-82M Apache-2.0, Qwen3 Apache-2.0, LangGraph MIT, FastAPI
-MIT, PyJWT MIT, pypdf BSD-3, python-docx MIT, Silero VAD MIT, @ricky0123/vad-web ISC, onnxruntime-web MIT. Core CS questions are CC BY-NC 4.0 (non-commercial) as already recorded.
+MIT, PyJWT MIT, PyYAML MIT, pypdf BSD-3, python-docx MIT, Silero VAD MIT, @ricky0123/vad-web ISC, onnxruntime-web MIT. The interview no longer uses the Core CS exam questions (CC BY-NC 4.0); the Core CS module still does.

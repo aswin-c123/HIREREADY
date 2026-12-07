@@ -1,0 +1,90 @@
+# Spoken interview questions written for HireReady (AI-written, not copied from any dataset).
+# Each entry: [question, [what a good answer does], ideal answer, follow-up]
+- id: sql
+  name: SQL and databases
+  order: 90
+  kind: corecs
+  aliases: [sql, mysql, postgres, postgresql, dbms, relational database, rdbms, oracle, sqlite, database design]
+  questions:
+    basic:
+      - ["What is the difference between an inner join and a left join?", ["Explains inner join keeps only matching rows", "Explains left join keeps all left rows with nulls", "Gives an example"], "An inner join returns rows that match in both tables. A left join returns every row from the left table, with nulls where the right has no match, for example all customers including those with no orders.", "How would you list customers who have never ordered?"]
+      - ["What are primary keys and foreign keys?", ["Explains a primary key uniquely identifies a row", "Explains a foreign key references another table", "Mentions referential integrity"], "A primary key uniquely identifies each row and cannot be null. A foreign key points to a key in another table, and the database enforces that the referenced row exists, keeping data consistent.", "What happens when you delete a row that others reference?"]
+      - ["What is the difference between WHERE and HAVING?", ["Explains WHERE filters rows before grouping", "Explains HAVING filters groups after aggregation", "Gives an example with an aggregate"], "WHERE filters individual rows before grouping and cannot use aggregates. HAVING filters the grouped results, for example keeping customers whose total order amount is above a value.", "Which would you use to find departments with more than five people?"]
+    intermediate:
+      - ["How does an index make a query faster, and what does it cost?", ["Explains a sorted structure such as a B tree", "Mentions slower writes and extra storage", "Mentions choosing columns used in filters or joins"], "An index is usually a B tree that lets the database find rows without scanning the table. It costs storage and slows inserts and updates. Index columns used to filter, join and sort, and mind column order in composite indexes.", "When might the database ignore your index?"]
+      - ["What are transactions, and what does ACID mean?", ["Explains a group of operations that all succeed or fail", "Explains atomicity, consistency, isolation and durability", "Gives an example such as a money transfer"], "A transaction groups operations as one unit, such as debit and credit. Atomic means all or nothing, consistent keeps rules valid, isolated hides partial work from others, and durable survives a crash once committed.", "What can go wrong with two transfers running at the same time?"]
+      - ["What is normalisation, and when would you deliberately denormalise?", ["Explains removing duplicated data into related tables", "Mentions update anomalies", "Gives performance as a reason to duplicate"], "Normalisation organises data so each fact is stored once, avoiding inconsistent updates. Denormalise when joins are too costly for frequent reads, accepting duplication and keeping it correct with triggers or application logic.", "What is third normal form in simple words?"]
+    advanced:
+      - ["A query got slow as the table grew. How would you diagnose and fix it?", ["Reads the query plan with explain", "Considers indexes and rewriting the query", "Mentions statistics, data volume or partitioning"], "Run explain analyze to see scans, join methods and row estimates. Add or fix indexes, select fewer rows and columns, avoid functions on indexed columns, refresh statistics, and consider partitioning, caching or archiving.", "The plan shows a sequential scan despite an index. Why might that be?"]
+      - ["What are isolation levels, and which problems does each one prevent?", ["Names read committed, repeatable read and serializable", "Explains dirty, non repeatable or phantom reads", "Mentions the cost of stronger isolation"], "Read committed prevents dirty reads. Repeatable read also keeps rows you read stable. Serializable behaves as if transactions ran one at a time, preventing phantoms and write skew. Stronger levels mean more waiting or retries.", "How would you stop two people booking the last seat?"]
+
+- id: nosql
+  name: NoSQL databases
+  order: 92
+  aliases: [nosql, mongodb, mongo, dynamodb, cassandra, firestore, firebase]
+  questions:
+    basic:
+      - ["When would you choose a document database over a relational one?", ["Explains flexible schema and nested data", "Mentions access patterns", "Notes weaker joins or transactions as a trade off"], "A document database suits flexible, nested data read together, such as product catalogues, and easy horizontal scaling. Relational databases suit related data with joins, constraints and complex transactions.", "How do you model a one to many relation in a document database?"]
+    intermediate:
+      - ["How would you decide whether to embed data in a document or reference it?", ["Considers how data is read together", "Considers growth and document size", "Considers how often it changes"], "Embed data that is read together, is small and bounded, and changes rarely. Reference data that grows without limit, is shared by many documents or changes often, to avoid huge documents and repeated updates.", "What goes wrong if you embed every comment inside a post?"]
+    advanced:
+      - ["What does the CAP theorem tell you when designing a distributed database?", ["Explains consistency, availability and partition tolerance", "States the choice arises during a network partition", "Gives an example of favouring each"], "When the network splits, a system must either refuse some requests to stay consistent or answer with possibly stale data to stay available. Payments favour consistency, while feeds or carts often favour availability.", "What is eventual consistency?"]
+
+- id: dsa
+  name: Data structures and algorithms
+  order: 100
+  kind: dsa
+  aliases: [data structures, algorithms, dsa, problem solving skills, competitive programming, leetcode]
+  questions:
+    basic:
+      - ["When would you use an array and when a linked list?", ["Explains arrays give fast access by index", "Explains linked lists insert cheaply at a known place", "Mentions memory or cache behaviour"], "Arrays give constant time access by index and good cache locality but cost more to insert in the middle. Linked lists insert and remove cheaply at a known node but need a walk to find items and use extra memory.", "How would you detect a cycle in a linked list?"]
+      - ["What is the difference between a stack and a queue? Give a use for each.", ["Explains last in first out and first in first out", "Gives a stack use such as undo or calls", "Gives a queue use such as tasks or search by level"], "A stack is last in first out, used for undo, function calls and bracket matching. A queue is first in first out, used for task processing and breadth first search.", "How would you build a queue using two stacks?"]
+      - ["What does it mean that an algorithm is order n squared, and why does it matter?", ["Explains growth of work with input size", "Gives an example such as nested loops", "Compares with a better complexity"], "The work grows with the square of the input, as in two nested loops. Doubling the input roughly quadruples the time, so for large inputs an n log n or linear approach is far better.", "What is the complexity of looking up a key in a hash map?"]
+    intermediate:
+      - ["How does a hash map work, and what happens on a collision?", ["Explains hashing a key to a bucket", "Names chaining or open addressing", "States average and worst case cost"], "A hash function maps the key to a bucket. Colliding keys are chained or placed by probing. With a good hash and resizing, operations are constant time on average, but can become linear in the worst case.", "Why is resizing needed?"]
+      - ["How would you choose between breadth first search and depth first search?", ["Explains the order each visits nodes", "States breadth first finds shortest paths in unweighted graphs", "Mentions memory or use cases"], "Breadth first visits level by level with a queue and finds the shortest path in unweighted graphs. Depth first goes deep with a stack or recursion, suits cycle detection and ordering, and often uses less memory.", "What would you use for a weighted shortest path?"]
+    advanced:
+      - ["What is dynamic programming, and how do you recognise a problem that needs it?", ["Mentions overlapping subproblems", "Mentions optimal substructure", "Describes memoisation or tabulation with an example"], "It solves a problem by combining answers to smaller overlapping subproblems and storing them. Signs are repeated work in recursion and an optimal answer built from optimal parts, such as coin change. Use memoisation or a table.", "How would you reduce the memory it uses?"]
+      - ["How would you design a cache that removes the least recently used item, with fast get and put?", ["Combines a hash map with a doubly linked list", "Explains moving items to the front", "States constant time operations"], "Keep a hash map from key to node in a doubly linked list ordered by recency. On get or put move the node to the front, and when over capacity remove the tail and its key. All operations are constant time.", "How would you make it safe for many threads?"]
+
+- id: oop
+  name: Object oriented design
+  order: 102
+  kind: corecs
+  aliases: [object oriented, object-oriented, oop, oops, design patterns, solid]
+  questions:
+    basic:
+      - ["Can you explain the main ideas of object oriented programming with an example?", ["Names encapsulation, inheritance, polymorphism and abstraction", "Explains at least two clearly", "Gives a concrete example"], "Encapsulation hides state behind methods, abstraction exposes only what matters, inheritance reuses and specialises behaviour, and polymorphism lets different types answer the same call, such as shapes each computing their area.", "What is the difference between overloading and overriding?"]
+    intermediate:
+      - ["Why do people say to prefer composition over inheritance?", ["Explains inheritance couples a child to its parent", "Explains composition combines behaviour flexibly", "Gives an example"], "Inheritance ties a subclass to the parent's internals and creates rigid hierarchies. Composition builds objects from smaller parts that can be swapped, for example giving a robot a flying behaviour instead of subclassing a bird.", "When is inheritance still the right choice?"]
+      - ["Which design pattern have you used or seen, and what problem did it solve?", ["Names a pattern correctly", "Describes the problem it solved", "Mentions a downside"], "A good answer names a pattern such as strategy, factory or observer, explains the real problem, for example swapping payment methods without changing checkout code, and notes the extra indirection it adds.", "When can a singleton cause trouble?"]
+    advanced:
+      - ["What are the SOLID principles, and which one do you find most useful?", ["Names several principles correctly", "Explains one in detail", "Gives a practical example"], "They are single responsibility, open closed, Liskov substitution, interface segregation and dependency inversion. For example dependency inversion lets business code depend on an interface so a database can be replaced in tests.", "Give an example that breaks Liskov substitution."]
+
+- id: os
+  name: Operating systems
+  order: 104
+  kind: corecs
+  aliases: [operating system, operating systems, linux, unix]
+  questions:
+    basic:
+      - ["What is the difference between a process and a thread?", ["Explains processes have separate memory", "Explains threads share their process memory", "Mentions cost or safety trade off"], "A process is a running program with its own address space. Threads are execution paths inside it that share memory, so they are cheaper to create and communicate but a mistake in one can corrupt the others.", "Why do shared variables need protection?"]
+    intermediate:
+      - ["What is a deadlock, and how can you prevent one?", ["Explains threads waiting on each other forever", "Names a condition such as circular wait", "Suggests lock ordering or timeouts"], "A deadlock is when each of several threads holds something the next needs. It requires mutual exclusion, hold and wait, no preemption and circular wait. Prevent it by taking locks in one order, holding few and using timeouts.", "How would you find a deadlock in a running service?"]
+      - ["What is virtual memory, and why is it useful?", ["Explains each process sees its own address space", "Mentions pages and mapping to physical memory", "Mentions isolation or swapping"], "Each process gets its own address space mapped to physical memory in pages. It isolates processes, allows more memory than is installed by paging to disk, and allows sharing code between processes.", "What is thrashing?"]
+    advanced:
+      - ["A Linux server is slow. How would you find out what is wrong?", ["Checks CPU, memory, disk and network", "Names tools such as top, vmstat or iostat", "Narrows down to a process and its logs"], "Check load and CPU with top, memory and swapping with free or vmstat, disk wait with iostat, network with ss, then look at the busy process, its logs and recent changes, and profile if needed.", "High load but low CPU use. What could that mean?"]
+
+- id: networking
+  name: Computer networks
+  order: 106
+  kind: corecs
+  aliases: [networking, computer networks, tcp, tcp/ip, dns, http protocol]
+  questions:
+    basic:
+      - ["What happens when you type a web address into the browser and press enter?", ["Mentions the DNS lookup", "Mentions the TCP and TLS connection", "Mentions the HTTP request, response and rendering"], "The browser resolves the name with DNS, opens a TCP connection, performs a TLS handshake for https, sends an HTTP request, receives the response, then parses and renders it, fetching further resources.", "Which of those steps can be cached?"]
+      - ["What is the difference between TCP and UDP?", ["Explains TCP is connection based and reliable", "Explains UDP is lighter without delivery guarantees", "Gives a use for each"], "TCP sets up a connection and guarantees ordered delivery with retransmission and flow control, used for web and email. UDP just sends datagrams with less delay, used for video, voice, games and DNS.", "Why might video calls prefer UDP?"]
+    intermediate:
+      - ["How does HTTPS keep data safe?", ["Mentions encryption through TLS", "Explains certificates prove the server identity", "Mentions key exchange then symmetric encryption"], "TLS verifies the server with a certificate signed by a trusted authority, agrees a shared key through a key exchange, then encrypts and protects the integrity of the traffic with fast symmetric ciphers.", "What does HTTPS not protect against?"]
+    advanced:
+      - ["Users in one region report slow responses. How would you investigate?", ["Separates network time from server time", "Uses tracing or timing tools", "Suggests a CDN or regional deployment"], "Compare timings by region, split DNS, connect, TLS, server and transfer time, check traces and routing, then address the slow part with a CDN, connection reuse, compression or a server closer to users.", "What does a content delivery network cache well, and what not?"]

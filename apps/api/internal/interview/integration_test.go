@@ -209,7 +209,7 @@ func (e *env) drain() {
 }
 
 func (e *env) newReady(user string) string {
-	code, out, _ := e.call(user, "POST", "/interviews", map[string]any{"jd_text": jd, "resume_text": resume + strings.Repeat(" More about projects.", 3), "kind": "technical", "mode": "text", "questions": 8})
+	code, out, _ := e.call(user, "POST", "/interviews", map[string]any{"jd_text": jd, "resume_text": resume + strings.Repeat(" More about projects.", 3), "kind": "technical", "mode": "text", "questions": 10})
 	if code != 201 {
 		e.t.Fatalf("create: %d %v", code, out)
 	}
@@ -365,7 +365,7 @@ func TestOneAtATimeAndAbandonedInterviewsAreGraded(t *testing.T) {
 		t.Fatalf("second start while busy: %d %v", code, out)
 	}
 	// one running interview per user
-	if code, out, _ := e.call("d", "POST", "/interviews", map[string]any{"jd_text": jd, "resume_text": resume + strings.Repeat(" More.", 20), "kind": "hr", "mode": "text", "questions": 6}); code != 409 {
+	if code, out, _ := e.call("d", "POST", "/interviews", map[string]any{"jd_text": jd, "resume_text": resume + strings.Repeat(" More.", 20), "kind": "hr", "mode": "text", "questions": 10}); code != 409 {
 		t.Fatalf("second interview for the same user: %d %v", code, out)
 	}
 	// nobody touches it for 11 minutes: it is ended and graded
@@ -406,9 +406,9 @@ func TestGradingFailureStillProducesAReport(t *testing.T) {
 func TestValidation(t *testing.T) {
 	e := setup(t)
 	for name, body := range map[string]map[string]any{
-		"short jd":     {"jd_text": "too short", "resume_text": resume + strings.Repeat(" x", 80), "kind": "technical", "mode": "text", "questions": 8},
-		"short resume": {"jd_text": jd, "resume_text": "tiny", "kind": "technical", "mode": "text", "questions": 8},
-		"bad kind":     {"jd_text": jd, "resume_text": resume + strings.Repeat(" x", 80), "kind": "other", "mode": "text", "questions": 8},
+		"short jd":     {"jd_text": "too short", "resume_text": resume + strings.Repeat(" x", 80), "kind": "technical", "mode": "text", "questions": 10},
+		"short resume": {"jd_text": jd, "resume_text": "tiny", "kind": "technical", "mode": "text", "questions": 10},
+		"bad kind":     {"jd_text": jd, "resume_text": resume + strings.Repeat(" x", 80), "kind": "other", "mode": "text", "questions": 10},
 		"bad count":    {"jd_text": jd, "resume_text": resume + strings.Repeat(" x", 80), "kind": "hr", "mode": "text", "questions": 7},
 	} {
 		if code, _, _ := e.call("g", "POST", "/interviews", body); code != 400 {

@@ -14,7 +14,8 @@ export function Setup() {
   const [resume, setResume] = useState("");
   const [file, setFile] = useState("");
   const [kind, setKind] = useState("mixed");
-  const [count, setCount] = useState(8);
+  const [count, setCount] = useState(10);
+  const [level, setLevel] = useState("auto");
   const [mode, setMode] = useState("text");
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(false);
@@ -48,7 +49,7 @@ export function Setup() {
     setErr("");
     setBusy(true);
     try {
-      const r = await api<{ id: string }>("/interviews", { method: "POST", body: JSON.stringify({ jd_text: jd, resume_text: resume, kind, mode, questions: count }) });
+      const r = await api<{ id: string }>("/interviews", { method: "POST", body: JSON.stringify({ jd_text: jd, resume_text: resume, kind, mode, questions: count, level }) });
       router.push(`/interview/${r.id}`);
     } catch (e2) {
       setErr(e2 instanceof Error ? e2.message : "Could not create the interview");
@@ -90,7 +91,9 @@ export function Setup() {
         <div className="field"><span style={{ fontSize: 14 }} className="ink2">Type</span>
           <div style={{ display: "flex", gap: 8 }}>{[["mixed", "Mixed"], ["technical", "Technical"], ["hr", "HR"]].map(([v, l]) => seg("k", v, kind, setKind, l))}</div></div>
         <div className="field"><span style={{ fontSize: 14 }} className="ink2">Questions</span>
-          <div style={{ display: "flex", gap: 8 }}>{[6, 8, 10].map((n) => seg("n", n, count, setCount, String(n)))}</div></div>
+          <div style={{ display: "flex", gap: 8 }}>{[10, 15, 20].map((n) => seg("n", n, count, setCount, String(n)))}</div></div>
+        <div className="field"><span style={{ fontSize: 14 }} className="ink2">Experience</span>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>{[["auto", "From the job"], ["fresher", "Fresher"], ["mid", "1 to 3 years"], ["senior", "3+ years"]].map(([v, l]) => seg("l", v, level, setLevel, l))}</div></div>
         <div className="field"><span style={{ fontSize: 14 }} className="ink2">Answer by</span>
           <div style={{ display: "flex", gap: 8 }}>
             {seg("m", "text", mode, setMode, "Typing")}

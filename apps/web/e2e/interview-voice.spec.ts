@@ -25,7 +25,7 @@ test("voice interview: speak an answer, hear the next question, measure the paus
   await page.goto("/interview/new");
   await page.getByLabel("Job description").fill(JD);
   await page.getByLabel("Your resume").fill(RESUME);
-  await page.getByRole("button", { name: "6", exact: true }).click();
+  await page.getByRole("button", { name: "10", exact: true }).click();
   await page.getByRole("button", { name: "Voice", exact: true }).click();
   await page.getByRole("button", { name: "Prepare my interview" }).click();
   await page.getByRole("button", { name: "Start interview" }).click({ timeout: 120_000 });

@@ -6,6 +6,7 @@ import { useState } from "react";
 import { api } from "@/lib/api";
 import { GRADING_LABEL, type Interview, KIND_LABEL } from "@/lib/interview";
 
+const LEVEL_LABEL: Record<string, string> = { fresher: "Fresher", mid: "1 to 3 years", senior: "3+ years" };
 const STATE_LABEL: Record<string, string> = { shown: "On your resume", weak: "Mentioned once", not_found: "Not on your resume", soft: "Judged in the interview" };
 
 export function Plan({ iv, onChange }: { iv: Interview; onChange: (v: Interview) => void }) {
@@ -43,6 +44,9 @@ export function Plan({ iv, onChange }: { iv: Interview; onChange: (v: Interview)
         <div style={{ flex: "1 1 320px" }}>
           <h1 style={{ fontSize: 28 }}>{iv.role || "Your interview"}</h1>
           <p className="muted">{KIND_LABEL[iv.kind]} interview, {on} questions, about {Math.round((on * 140) / 60)} minutes, by {iv.mode === "voice" ? "voice" : "typing"}.</p>
+          {LEVEL_LABEL[iv.analysis?.level ?? ""] && (
+            <p className="muted">Questions are set for: {LEVEL_LABEL[iv.analysis?.level ?? ""]}{iv.analysis?.level_source === "chosen" ? ", as you chose" : ", read from the job"}.</p>
+          )}
         </div>
         <Link href="/interview" className="tlink">Back</Link>
         <button type="button" className="btn btn-primary btn-lg" onClick={start} disabled={busy}>{busy ? "Starting" : "Start interview"}</button>

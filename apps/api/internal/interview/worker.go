@@ -121,9 +121,9 @@ func (w *Worker) plan(ctx context.Context, job gen.InterviewJob) error {
 	if err != nil {
 		return err
 	}
-	rows, _ := q.InterviewBank(ctx, gen.InterviewBankParams{UserID: iv.UserID, Limit: 40})
+	asked, _ := q.InterviewAsked(ctx, gen.InterviewAskedParams{UserID: iv.UserID, ID: iv.ID})
 	began := time.Now()
-	resp, err := w.H.Brain.Plan(ctx, PlanReq{JDText: iv.JdText, ResumeText: iv.ResumeText, Kind: iv.Kind, Questions: int(iv.QuestionCount), Bank: bankFrom(rows)})
+	resp, err := w.H.Brain.Plan(ctx, PlanReq{JDText: iv.JdText, ResumeText: iv.ResumeText, Kind: iv.Kind, Questions: int(iv.QuestionCount), Level: iv.Level, Avoid: nonNil(asked)})
 	if err != nil {
 		return err
 	}

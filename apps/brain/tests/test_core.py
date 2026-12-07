@@ -11,7 +11,7 @@ from brain.report import build_report
 from brain.textutil import best_line, looks_like_injection, norm, quote_in
 from brain.turn import build_turn_graph, decide_allowed, run_turn, validate_say
 
-from samples import BANK, JD, RESUME
+from samples import JD, RESUME
 
 
 # ---------- text checks ----------
@@ -147,9 +147,9 @@ async def test_turn_survives_model_failure():
 # ---------- plan ----------
 async def test_plan_is_grounded_and_shaped():
     graph = build_plan_graph(FakeLLM())
-    out = await make_plan(graph, jd_text=JD, resume_text=RESUME, kind="technical", n=8, bank=BANK)
+    out = await make_plan(graph, jd_text=JD, resume_text=RESUME, kind="technical", n=10, seed=1)
     topics = out["topics"]
-    assert len(topics) == 8 and topics[0]["kind"] == "intro" and topics[-1]["kind"] == "closing"
+    assert len(topics) == 10 and topics[0]["kind"] == "intro" and topics[-1]["kind"] == "closing"
     for t in topics:
         if t["quote"]:
             assert quote_in(t["quote"], RESUME), t["quote"]
@@ -158,9 +158,12 @@ async def test_plan_is_grounded_and_shaped():
     states = {r["name"]: r["state"] for r in out["analysis"]["requirements"]}
     assert states["Java or Python"] == "shown" and states["Docker"] == "not_found"
     assert states["Good communication and teamwork"] == "soft"
-    assert any(t["grading"] == "reference" and t["reference"]["bank_id"] == "b1" for t in topics)
-    # a stored reference is only claimed where one exists
+    # most of a technical interview comes from the bank, each with its stored ideal answer and a follow-up
+    bank_topics = [t for t in topics if t["source"] == "Question bank"]
+    assert len(bank_topics) >= 5
+    assert all(t["reference"]["bank_id"] and t["reference"]["answer"] and t["follow_up"] for t in bank_topics)
     assert all(t["reference"] for t in topics if t["grading"] == "reference")
+    assert len({t["question"] for t in topics}) == len(topics)
 
 
 async def test_plan_drops_requirements_not_in_the_job_text():
@@ -171,8 +174,9 @@ async def test_plan_drops_requirements_not_in_the_job_text():
                 return {"role": "Engineer", "level": "fresher", "requirements": [{"name": "Kubernetes operators", "must_have": True}, {"name": "REST API design", "must_have": True}]}, Trace(name, 1, "x", 0, True)
             return await super().chat_json(name, messages, schema, **kw)
 
-    out = await make_plan(build_plan_graph(Liar()), jd_text=JD, resume_text=RESUME, kind="technical", n=6, bank=[])
-    assert [r["name"] for r in out["analysis"]["requirements"]] == ["REST API design"]
+    out = await make_plan(build_plan_graph(Liar()), jd_text=JD, resume_text=RESUME, kind="technical", n=10)
+    names = [r["name"] for r in out["analysis"]["requirements"]]
+    assert "REST API design" in names and "Kubernetes operators" not in names  # made up by the model, so dropped
 
 
 async def test_plan_survives_total_model_failure():
@@ -182,13 +186,14 @@ async def test_plan_survives_total_model_failure():
         async def chat_json(self, *a, **k):
             raise LLMError("down")
 
-    out = await make_plan(build_plan_graph(Down()), jd_text=JD, resume_text=RESUME, kind="hr", n=6, bank=[])
-    assert len(out["topics"]) == 6 and out["topics"][-1]["kind"] == "closing" and out["warnings"]
+    out = await make_plan(build_plan_graph(Down()), jd_text=JD, resume_text=RESUME, kind="hr", n=10)
+    assert len(out["topics"]) == 10 and out["topics"][-1]["kind"] == "closing" and out["warnings"]
 
 
 async def test_hr_plan_has_no_reference_claims():
-    out = await make_plan(build_plan_graph(FakeLLM()), jd_text=JD, resume_text=RESUME, kind="hr", n=8, bank=BANK)
+    out = await make_plan(build_plan_graph(FakeLLM()), jd_text=JD, resume_text=RESUME, kind="hr", n=20)
     assert all(t["grading"] != "reference" for t in out["topics"])
+    assert len(out["topics"]) == 20 and len({t["question"] for t in out["topics"]}) == 20
 
 
 # ---------- grading ----------
@@ -319,15 +324,6 @@ def test_turn_request_accepts_null_lists():
     assert r.history == [] and r.claims == []
 
 
-def test_bank_ranked_by_relevance_and_topic_spread():
-    from brain.plan import _rank_bank
-    bank = [{"topic": "Number systems", "stem": "little endian byte order"}, {"topic": "Number systems", "stem": "binary to hex"},
-            {"topic": "Operating systems", "stem": "what is a mutex deadlock in threads"}]
-    out = _rank_bank(bank, "We use threads and a mutex in our Java services")
-    assert out[0]["topic"] == "Operating systems"
-    assert out[1]["topic"] == "Number systems" and out[2]["topic"] == "Number systems"
-
-
 def test_personal_key_points_do_not_need_shared_words():
     answer = "In my last project the team disagreed about the design, so I set up a call and we agreed to try one approach."
     kps = ["Describes a specific situation", "Gives a measured outcome"]
@@ -335,3 +331,12 @@ def test_personal_key_points_do_not_need_shared_words():
     assert score_points(kps, pts, answer, personal=True)[1] == ["yes", "yes"]
     short = [{"covered": "yes", "quote": "the team disagreed"}, {"covered": "yes", "quote": "set up a call"}]
     assert score_points(kps, short, answer, personal=False)[1] == ["partial", "partial"]  # four words or fewer, and no shared words
+
+
+def test_a_quote_with_other_word_endings_is_still_found():
+    answer = "I would set an expiry time on the entries, and when the data is updated I delete that cache key."
+    kps = ["Mentions expiry times", "Mentions invalidating or updating on writes"]
+    pts = [{"covered": "yes", "quote": "expiry times"}, {"covered": "yes", "quote": "delete that cache key"}]
+    assert score_points(kps, pts, answer, reference="Set a time to live, delete or update entries when data changes.")[1] == ["yes", "yes"]
+    # words that are not in the answer still count for nothing
+    assert score_points(kps, [{"covered": "yes", "quote": "write through caching"}] * 2, answer)[1] == ["no", "no"]

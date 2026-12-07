@@ -10,16 +10,16 @@ Reliability rules, enforced in code and not only in prompts:
 """
 from __future__ import annotations
 
-import hashlib
 import operator
+import random
 import re
 from typing import Annotated, Any, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
-from . import hrbank
+from . import hrbank, skills
 from .llm import LLM, LLMError, Trace
-from .textutil import best_line, content_words, norm, overlap, quote_in, sentence_count, trim_words, word_count
+from .textutil import best_line, norm, overlap, quote_in, sentence_count, trim_words, word_count
 
 
 class PlanState(TypedDict, total=False):
@@ -27,7 +27,11 @@ class PlanState(TypedDict, total=False):
     resume_text: str
     kind: str
     n: int
-    bank: list[dict]
+    chosen_level: str
+    avoid: list[str]
+    seed: int | None
+    tier: str
+    tier_source: str
     jd: dict
     resume: dict
     requirements: list[dict]
@@ -43,7 +47,7 @@ JD_SCHEMA = {
         "role": {"type": "string"},
         "level": {"type": "string", "enum": ["fresher", "junior", "mid", "senior", "unknown"]},
         "requirements": {
-            "type": "array", "maxItems": 8,
+            "type": "array", "maxItems": 10,
             "items": {"type": "object", "properties": {"name": {"type": "string"}, "must_have": {"type": "boolean"}}, "required": ["name", "must_have"]},
         },
     },
@@ -123,24 +127,28 @@ def fallback_claims(resume_text: str) -> list[str]:
 
 
 # --------------------------------------------------------------------------------------------------
-def _rank_bank(bank: list[dict], context: str) -> list[dict]:
-    """Core CS questions that touch the job description or resume come first, and no topic repeats while others remain."""
-    ctx = content_words(context)
-    scored = sorted(enumerate(bank), key=lambda ib: (-len(content_words(ib[1].get("topic", "") + " " + ib[1].get("stem", "")) & ctx), ib[0]))
-    seen: set[str] = set()
-    first, rest = [], []
-    for _, b in scored:
-        (rest if b.get("topic") in seen else first).append(b)
-        seen.add(b.get("topic"))
-    return first + rest
+def mix(kind: str, n: int) -> tuple[int, int, int]:
+    """(technical, resume, HR) questions between the introduction and the closing."""
+    body = n - 2
+    if kind == "hr":
+        resume = max(1, round(body * 0.25))
+        return 0, resume, body - resume
+    if kind == "technical":
+        hr = 2 if n >= 18 else 1
+        resume = 3 if n >= 18 else 2 if n >= 13 else 1
+    else:
+        hr = max(2, round(body * 0.3))
+        resume = max(1, round(body * 0.2))
+    return body - hr - resume, resume, hr
 
 
 def build_plan_graph(llm: LLM):
     async def intake_jd(s: PlanState) -> dict:
-        jd = s["jd_text"][:3500]
+        jd = s["jd_text"][:5000]
         msgs = [
             {"role": "system", "content": "You read a job description and return JSON. role is the job title. level is fresher, junior, mid, senior or unknown. "
-                                          "requirements lists at most 8 skills or abilities the job asks for, each a short name of one to four words, copied from the text. "
+                                          "requirements lists at most 10 skills or abilities the job asks for, each a short name of one to four words, copied from the text. "
+                                          "List programming languages, frameworks and tools first. "
                                           "must_have is true only for required skills, false for nice to have."},
             {"role": "user", "content": "JOB DESCRIPTION:\n" + jd},
         ]
@@ -175,11 +183,11 @@ def build_plan_graph(llm: LLM):
         """Throw away anything the model said that the texts do not contain."""
         resume_text, jd_text = s["resume_text"], s["jd_text"]
         dropped = 0
-        skills = []
+        listed: list[str] = []
         for sk in s["resume"].get("skills", []):
             sk = str(sk).strip()
-            if sk and quote_in(sk, resume_text) and sk.lower() not in [x.lower() for x in skills]:
-                skills.append(sk)
+            if sk and quote_in(sk, resume_text) and sk.lower() not in [x.lower() for x in listed]:
+                listed.append(sk)
             else:
                 dropped += 1
 
@@ -219,7 +227,12 @@ def build_plan_graph(llm: LLM):
                 dropped += 1
                 continue
             reqs.append({"name": name, "must_have": bool(r.get("must_have"))})
-        return {"resume": {"skills": skills, "projects": projects, "claims": claims}, "requirements": reqs, "warnings": warnings,
+        # skills the job plainly names that the model left out ("Strong Go") are added by rule
+        covered = {sid for r in reqs for sid in skills.skill_of(r["name"])}
+        missed = [{"name": f.word, "must_have": not f.optional} for f in sorted(skills.find_skills(jd_text), key=lambda f: (f.optional, not f.strong, -f.count))
+                  if f.id not in covered and f.word.lower() not in [x["name"].lower() for x in reqs]]
+        reqs = (missed + reqs)[:14]
+        return {"resume": {"skills": listed, "projects": projects, "claims": claims}, "requirements": reqs, "warnings": warnings,
                 "trace": [{"name": "ground", "ms": 0, "model": "", "level": -1, "ok": True, "tokens": 0, "note": f"dropped {dropped} ungrounded items"}]}
 
     async def gap(s: PlanState) -> dict:
@@ -232,7 +245,14 @@ def build_plan_graph(llm: LLM):
                 out.append({**r, "state": "soft", "note": "Judged in the interview", "evidence": ""})
                 continue
             hits, evidence = 0, ""
-            for alt in _split_alternatives(name):
+            known = skills.skill_of(name)
+            for sid in known:
+                for line in re.split(r"[\r\n]+", s["resume_text"]):
+                    found = sum(len(p.findall(line)) for p in skills.bank()[sid].patterns)
+                    if found:
+                        hits += found
+                        evidence = evidence or line.strip(" -*•\t")[:140]
+            for alt in ([] if known else _split_alternatives(name)):
                 a = norm(alt)
                 prefix = "[a-z]*" if a.isalpha() and len(a) >= 3 else ""
                 found = len(re.findall(rf"(?<![a-z0-9]){prefix}{re.escape(a)}(?![a-z0-9])", text))
@@ -252,81 +272,48 @@ def build_plan_graph(llm: LLM):
         return {"requirements": out}
 
     async def compose(s: PlanState) -> dict:
-        """Choose which topics the interview covers, in order. Deterministic."""
-        kind, n = s["kind"], max(5, min(12, s["n"]))
+        """Choose which questions the interview asks, in order. Deterministic apart from which bank question is drawn."""
+        kind, n = s["kind"], max(5, min(20, s["n"]))
+        jd_text, resume_text = s["jd_text"], s["resume_text"]
+        role = str(s["jd"].get("role", ""))
+        tier, source = skills.level_tier(s.get("chosen_level", "auto"), role, jd_text, str(s["jd"].get("level", "")))
+        rng = random.Random(s.get("seed"))
+        tech_n, resume_n, hr_n = mix(kind, n)
+
         res = s["resume"]
         projects = [{"type": "resume", "project": p} for p in res["projects"]]
-        if not projects:
-            projects = [{"type": "resume", "project": {"name": "your experience", "quote": q}} for q in res["claims"]]
-        claims_left = [c for c in res["claims"] if c not in [p["project"]["quote"] for p in projects]]
-        tech = [r for r in s["requirements"] if r["state"] != "soft"]
-        # probe thin evidence first, then what is shown, then what is missing; must-haves before nice-to-haves
-        order = {"weak": 0, "shown": 1, "not_found": 2}
-        tech.sort(key=lambda r: (not r["must_have"], order.get(r["state"], 3)))
-        dsa_req = next((r for r in tech if re.search(r"data structure|algorithm|dsa|problem", r["name"], re.I)), None)
-        jd_items = [{"type": "jd", "req": r} for r in tech if r is not dsa_req]
-        bank = _rank_bank(list(s.get("bank", [])), s["jd_text"] + " " + s["resume_text"])
-        corecs = [{"type": "corecs", "bank": b} for b in bank]
-        seq: list[dict] = [{"type": "hr", "key": "intro"}]
-        r, j, c = 0, 0, 0
+        used = [p["project"]["quote"] for p in projects]
+        projects += [{"type": "resume", "project": {"name": "your experience", "quote": q}} for q in res["claims"] if q not in used]
+        projects = projects[:resume_n]
+        if kind != "hr":
+            tech_n += resume_n - len(projects)  # a thin resume leaves more room for the job
 
-        def take(lst: list, i: int):
-            return lst[i] if i < len(lst) else None
+        # what the job asks for that the bank does not cover is written by the model, a few at most
+        rare = [r for r in s["requirements"] if r["state"] != "soft" and r["must_have"] and not skills.skill_of(r["name"])]
+        if any(f.id in skills.LANGUAGES for f in skills.find_skills(jd_text)):
+            # "Go, or else C, C++ or Rust": the job's main language is asked, its stand-ins are not
+            rare = [r for r in rare if r["name"].lower() not in skills.OTHER_LANGUAGES]
+        rare = rare[: tech_n // 4]
+        picks = skills.ladder(role, jd_text, resume_text, tier, tech_n - len(rare), rng, set(s.get("avoid") or []))
+        tech = [{"type": "bank", "pick": p} for p in picks] + [{"type": "jd", "req": r} for r in rare]
 
-        hr_pick = hrbank.HR_ORDER.get(kind, hrbank.HR_ORDER["technical"])
+        hr_keys = hrbank.HR_ORDER[kind][: hr_n + max(0, resume_n - len(projects)) if kind == "hr" else hr_n]
+        hr = [{"type": "hr", "key": k} for k in hr_keys]
         if kind == "hr":
-            plan = ["why_role", "resume", "strengths", "teamwork", "conflict", "resume", "weakness", "failure", "goals"]
-        elif kind == "mixed":
-            plan = ["resume", "jd", "corecs", "dsa", "hr", "jd", "hr", "resume", "corecs", "hr"]
+            body = hr[:2] + projects[:1] + hr[2:] + projects[1:]
         else:
-            plan = ["resume", "jd", "jd", "corecs", "dsa", "hr", "resume", "jd", "corecs", "hr"]
-        hr_i = 0
-        for step in plan:
-            if len(seq) >= n - 1:
-                break
-            if step == "resume":
-                it = take(projects, r) or ({"type": "resume", "project": {"name": "your experience", "quote": claims_left[c]}} if c < len(claims_left) else None)
-                if it:
-                    seq.append(it)
-                    if take(projects, r):
-                        r += 1
-                    else:
-                        c += 1
-            elif step == "jd":
-                it = take(jd_items, j)
-                if it:
-                    seq.append(it)
-                    j += 1
-            elif step == "corecs":
-                it = take(corecs, len([x for x in seq if x["type"] == "corecs"]))
-                if it:
-                    seq.append(it)
-            elif step == "dsa":
-                seq.append({"type": "dsa", "req": dsa_req})
-            elif step == "hr":
-                if hr_i < len(hr_pick):
-                    seq.append({"type": "hr", "key": hr_pick[hr_i]})
-                    hr_i += 1
-            elif step in hrbank.HR:
-                seq.append({"type": "hr", "key": step})
-        # top up with HR questions, then any remaining requirement, until n - 1 are chosen
-        for key in ("strengths", "goals", "weakness", "why_role"):
-            if len(seq) >= n - 1:
-                break
-            if not any(x.get("key") == key for x in seq):
-                seq.append({"type": "hr", "key": key})
-        seq = seq[: n - 1] + [{"type": "hr", "key": "closing"}]
-        return {"slots": seq}
+            body = projects[:1] + tech + projects[1:] + hr
+        seq = [{"type": "hr", "key": "intro"}] + body[: n - 2] + [{"type": "hr", "key": "closing"}]
+        return {"slots": seq, "tier": tier, "tier_source": source}
 
     async def write_questions(s: PlanState) -> dict:
-        level = s["jd"].get("level", "unknown")
+        level = skills.TIER_LABEL[s["tier"]]
         role = str(s["jd"].get("role", "the role"))
         topics: list[dict] = []
         warnings: list[str] = []
         traces: list[dict] = []
-        dsa_topic = hrbank.DSA_TOPICS[int(hashlib.sha1(s["jd_text"].encode()).hexdigest(), 16) % len(hrbank.DSA_TOPICS)]
 
-        async def ask(name: str, instruction: str, material: str, check_text: str | None = None):
+        async def ask(name: str, instruction: str, material: str):
             msgs = [
                 {"role": "system", "content": "You write one question for a spoken job interview, and what a good answer contains. The question is read aloud: at most 2 short sentences, "
                                               "under 40 words, plain English, no lists, no options. key_points are 3 or 4 short statements of what a good answer does, each starting with a verb such as Explains, Names, Gives, Mentions or Describes (5 to 14 words each), never first person. " + instruction},
@@ -357,58 +344,44 @@ def build_plan_graph(llm: LLM):
 
         for i, slot in enumerate(s["slots"]):
             t = slot["type"]
-            base: dict[str, Any] = {"id": i, "enabled": True, "quote": None, "requirement": None, "reference": None}
+            base: dict[str, Any] = {"id": i, "enabled": True, "quote": None, "requirement": None, "reference": None, "follow_up": ""}
             if t == "hr":
                 h = hrbank.HR[slot["key"]]
                 grading = "none" if slot["key"] == "closing" else "ai"
                 topics.append({**base, "kind": "closing" if slot["key"] == "closing" else ("intro" if slot["key"] == "intro" else "hr"), "title": h["title"],
                                "source": "HR list", "grading": grading, "question": h["question"], "key_points": list(h["key_points"]),
                                "why": {"intro": "Opens the interview and ties you to the job", "closing": "Closes the interview"}.get(slot["key"], "A common question in real interviews")})
+            elif t == "bank":
+                pick = slot["pick"]
+                q = pick.question
+                topics.append({**base, "kind": pick.skill.kind, "title": pick.skill.name, "source": "Question bank", "grading": "reference", "question": q.text,
+                               "key_points": list(q.points), "reference": {"bank_id": q.id, "answer": q.answer, "explanation": ""}, "follow_up": q.follow_up,
+                               "requirement": pick.skill.name, "why": f"{pick.reason}. {q.level.capitalize()} question."})
             elif t == "resume":
                 p = slot["project"]
                 name = p["name"]
                 quote = p["quote"]
                 got = await ask(f"q_resume_{i}", f"The candidate is applying for {role}. Ask about the resume line, using its own words. The candidate already told you WHAT they built, so never ask what they built or did. Ask why they made one specific decision, how one specific part works, what went wrong and how they fixed it, or what they would change. Do not invent details.",
                                 f"RESUME LINE: {quote}")
-                use_model = bool(got) and overlap(got["question"], quote + " " + name) >= 0.15
-                if use_model:
-                    question, kp = got["question"].strip(), None
+                if got and overlap(got["question"], quote + " " + name) >= 0.15:
+                    question = got["question"].strip()
                 else:
                     question = f"You wrote: {trim_words(quote, 22)}. Can you walk me through it: what you built, what your part was, and one decision you made?"
-                    kp = None
                 topics.append({**base, "kind": "resume", "title": name if len(name) > 3 else "Your resume", "source": "Your resume", "grading": "ai", "question": question,
                                "key_points": ["Explains what it is and what problem it solves", "Explains their own part and decisions", "Gives a concrete detail such as a tool, number or trade-off", "Mentions a problem and how they solved it"],
                                "why": "Your resume: " + trim_words(quote, 16), "quote": quote})
             elif t == "jd":
                 req = slot["req"]
-                ev = req.get("evidence") or ""
-                got = await ask(f"q_jd_{i}", f"The candidate is applying for {role} ({level} level). Ask a practical question about the skill that a {level} candidate can answer: start with How would you, What would you do if, or Why would you, about a specific situation in this role. Never ask them to define or explain the skill in their own words. If resume evidence is given, you may refer to it.",
-                                f"SKILL: {req['name']}\nRESUME EVIDENCE: {ev or 'none'}")
-                question = got["question"].strip() if got and overlap(req["name"], got["question"]) >= 0.3 else f"Tell me how you have used {req['name']}, or how you would apply it in this role."
-                kp = got["key_points"] if got and overlap(req["name"], got["question"]) >= 0.3 else ["Defines the idea correctly", "Gives a practical example", "Mentions a trade-off or a common mistake"]
-                topics.append({**base, "kind": "jd", "title": req["name"], "source": "Job description", "grading": "ai", "question": question, "key_points": kp,
-                               "why": f"The job asks for {req['name']}. " + (req["note"] if req["state"] != "soft" else ""), "requirement": req["name"]})
-            elif t == "dsa":
-                req = slot.get("req")
-                got = await ask(f"q_dsa_{i}", f"Ask a short conceptual question for a {level} candidate, not a coding task.", f"TOPIC: {dsa_topic}")
-                question = got["question"].strip() if got else f"Can you explain {dsa_topic.split(' and ')[0]} and when you would use it?"
-                kp = got["key_points"] if got else ["Explains how it works", "Gives its time cost or main trade-off", "Gives a real use"]
-                topics.append({**base, "kind": "dsa", "title": "Data structures", "source": "Job description" if req else "AI-written", "grading": "ai", "question": question,
-                               "key_points": kp, "why": ("The job asks for " + req["name"] + ". " if req else "A common round for freshers. ") + "Chosen from topics most interviews cover.",
-                               "requirement": req["name"] if req else None})
-            elif t == "corecs":
-                b = slot["bank"]
-                got = await ask(f"q_cs_{i}", "Turn the exam question into an open question to ask out loud, with no options. Base key_points only on the given answer and explanation.",
-                                f"EXAM QUESTION: {b['stem']}\nCORRECT ANSWER: {b['answer']}\nEXPLANATION: {b['explanation']}")
-                if got and not re.search(r"(?i)following|option", got["question"]):
-                    topics.append({**base, "kind": "corecs", "title": b.get("topic") or "Core CS", "source": "Core CS bank", "grading": "reference", "question": got["question"].strip(),
-                                   "key_points": got["key_points"], "reference": {"bank_id": b["id"], "answer": b["answer"], "explanation": b["explanation"]},
-                                   "why": "A common fresher round. Graded against a stored explanation."})
+                got = await ask(f"q_jd_{i}", f"The candidate is applying for {role} and has this experience: {level}. Ask one technical question about the skill as it is used in this job, at the right difficulty: "
+                                f"a fresher gets the basic idea and a small example, an experienced person gets a realistic problem or trade-off.", f"SKILL: {req['name']}\nJOB: {trim_words(s['jd_text'], 90)}")
+                if got:
+                    question, kp = got["question"].strip(), got["key_points"]
                 else:
-                    topics.append({**base, "kind": "jd", "title": b.get("topic") or "Core CS", "source": "AI-written", "grading": "ai",
-                                   "question": f"Can you explain {b.get('topic') or 'an operating systems concept'} in your own words and give an example?",
-                                   "key_points": ["Defines the idea correctly", "Gives a practical example", "Mentions a trade-off or common mistake"], "why": "A common fresher round."})
-                    warnings.append("One Core CS question could not be prepared, so a general one was used.")
+                    question = f"What do you understand about {req['name']}, and where would it matter in this role?"
+                    kp = ["Explains the idea correctly", "Gives a practical example", "Mentions a trade-off or a common mistake"]
+                    warnings.append(f"The question about {req['name']} is a general one.")
+                topics.append({**base, "kind": "jd", "title": req["name"], "source": "Job description", "grading": "ai", "question": question, "key_points": kp,
+                               "why": f"The job asks for {req['name']}. " + req["note"], "requirement": req["name"]})
         return {"topics": topics, "warnings": warnings, "trace": traces}
 
     async def finalize(s: PlanState) -> dict:
@@ -428,11 +401,11 @@ def build_plan_graph(llm: LLM):
     return g.compile()
 
 
-async def make_plan(graph, *, jd_text: str, resume_text: str, kind: str, n: int, bank: list[dict]) -> dict:
-    out = await graph.ainvoke({"jd_text": jd_text, "resume_text": resume_text, "kind": kind, "n": n, "bank": bank, "warnings": [], "trace": []})
+async def make_plan(graph, *, jd_text: str, resume_text: str, kind: str, n: int, level: str = "auto", avoid: list[str] | None = None, seed: int | None = None) -> dict:
+    out = await graph.ainvoke({"jd_text": jd_text, "resume_text": resume_text, "kind": kind, "n": n, "chosen_level": level, "avoid": avoid or [], "seed": seed, "warnings": [], "trace": []})
     reqs = [{"name": r["name"], "must_have": r["must_have"], "state": r["state"], "note": r["note"]} for r in out["requirements"]]
     return {
-        "analysis": {"role": out["jd"].get("role", ""), "level": out["jd"].get("level", "unknown"), "requirements": reqs,
+        "analysis": {"role": out["jd"].get("role", ""), "level": out["tier"], "level_source": out["tier_source"], "requirements": reqs,
                      "claims": out["resume"]["claims"] or [p["quote"] for p in out["resume"]["projects"]],
                      "skills": out["resume"]["skills"], "projects": out["resume"]["projects"]},
         "topics": out["topics"],

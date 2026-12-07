@@ -155,54 +155,32 @@ func (q *Queries) InterviewActiveForUser(ctx context.Context, userID uuid.UUID) 
 	return id, err
 }
 
-const interviewBank = `-- name: InterviewBank :many
-SELECT q.id, t.name AS topic, q.stem, q.options, q.correct_index, q.explanation
-FROM apt_questions q
-JOIN apt_topics t ON t.id = q.topic_id
-JOIN apt_subjects s ON s.id = t.subject_id
-LEFT JOIN apt_user_topic_stats st ON st.topic_id = t.id AND st.user_id = $1
-WHERE q.status = 'active' AND s.is_live AND s.module = 'corecs'
-  AND length(q.explanation) BETWEEN 60 AND 700
-  AND q.stem !~* '(following|which of these|which one|statement|above|below|true or false|all of the|none of the|except|not true)'
-ORDER BY COALESCE(st.correct::float8 / NULLIF(st.answered, 0), 0.5) + random() * 0.4
-LIMIT $2
+const interviewAsked = `-- name: InterviewAsked :many
+SELECT DISTINCT (t.value -> 'reference' ->> 'bank_id')::text AS bank_id
+FROM (SELECT topics FROM interviews WHERE user_id = $1 AND interviews.id <> $2 ORDER BY created_at DESC LIMIT 5) i
+CROSS JOIN LATERAL jsonb_array_elements(i.topics) AS t(value)
+WHERE t.value -> 'reference' ->> 'bank_id' IS NOT NULL
 `
 
-type InterviewBankParams struct {
+type InterviewAskedParams struct {
 	UserID uuid.UUID `json:"user_id"`
-	Limit  int32     `json:"limit"`
+	ID     uuid.UUID `json:"id"`
 }
 
-type InterviewBankRow struct {
-	ID           uuid.UUID       `json:"id"`
-	Topic        string          `json:"topic"`
-	Stem         string          `json:"stem"`
-	Options      json.RawMessage `json:"options"`
-	CorrectIndex int32           `json:"correct_index"`
-	Explanation  string          `json:"explanation"`
-}
-
-// Core CS questions that have a stored explanation, weakest topics first, to ask in spoken form.
-func (q *Queries) InterviewBank(ctx context.Context, arg InterviewBankParams) ([]InterviewBankRow, error) {
-	rows, err := q.db.Query(ctx, interviewBank, arg.UserID, arg.Limit)
+// Bank questions this person met in their last five interviews, so a new one asks different ones.
+func (q *Queries) InterviewAsked(ctx context.Context, arg InterviewAskedParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, interviewAsked, arg.UserID, arg.ID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []InterviewBankRow{}
+	items := []string{}
 	for rows.Next() {
-		var i InterviewBankRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Topic,
-			&i.Stem,
-			&i.Options,
-			&i.CorrectIndex,
-			&i.Explanation,
-		); err != nil {
+		var bank_id string
+		if err := rows.Scan(&bank_id); err != nil {
 			return nil, err
 		}
-		items = append(items, i)
+		items = append(items, bank_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -222,8 +200,8 @@ func (q *Queries) InterviewCountActive(ctx context.Context) (int64, error) {
 }
 
 const interviewCreate = `-- name: InterviewCreate :one
-INSERT INTO interviews (user_id, kind, mode, question_count, jd_text, resume_text)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO interviews (user_id, kind, mode, question_count, jd_text, resume_text, level)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
 RETURNING id
 `
 
@@ -234,6 +212,7 @@ type InterviewCreateParams struct {
 	QuestionCount int32     `json:"question_count"`
 	JdText        string    `json:"jd_text"`
 	ResumeText    string    `json:"resume_text"`
+	Level         string    `json:"level"`
 }
 
 func (q *Queries) InterviewCreate(ctx context.Context, arg InterviewCreateParams) (uuid.UUID, error) {
@@ -244,6 +223,7 @@ func (q *Queries) InterviewCreate(ctx context.Context, arg InterviewCreateParams
 		arg.QuestionCount,
 		arg.JdText,
 		arg.ResumeText,
+		arg.Level,
 	)
 	var id uuid.UUID
 	err := row.Scan(&id)
@@ -309,7 +289,7 @@ func (q *Queries) InterviewFinish(ctx context.Context, id uuid.UUID) (int64, err
 }
 
 const interviewGet = `-- name: InterviewGet :one
-SELECT id, user_id, kind, mode, status, question_count, jd_text, resume_text, role_title, analysis, topics, warnings, error, cur_idx, planned_seconds, started_at, ended_at, last_activity_at, report, created_at FROM interviews WHERE id = $1 AND user_id = $2
+SELECT id, user_id, kind, mode, status, question_count, jd_text, resume_text, role_title, analysis, topics, warnings, error, cur_idx, planned_seconds, started_at, ended_at, last_activity_at, report, created_at, level FROM interviews WHERE id = $1 AND user_id = $2
 `
 
 type InterviewGetParams struct {
@@ -341,12 +321,13 @@ func (q *Queries) InterviewGet(ctx context.Context, arg InterviewGetParams) (Int
 		&i.LastActivityAt,
 		&i.Report,
 		&i.CreatedAt,
+		&i.Level,
 	)
 	return i, err
 }
 
 const interviewGetAny = `-- name: InterviewGetAny :one
-SELECT id, user_id, kind, mode, status, question_count, jd_text, resume_text, role_title, analysis, topics, warnings, error, cur_idx, planned_seconds, started_at, ended_at, last_activity_at, report, created_at FROM interviews WHERE id = $1
+SELECT id, user_id, kind, mode, status, question_count, jd_text, resume_text, role_title, analysis, topics, warnings, error, cur_idx, planned_seconds, started_at, ended_at, last_activity_at, report, created_at, level FROM interviews WHERE id = $1
 `
 
 func (q *Queries) InterviewGetAny(ctx context.Context, id uuid.UUID) (Interview, error) {
@@ -373,6 +354,7 @@ func (q *Queries) InterviewGetAny(ctx context.Context, id uuid.UUID) (Interview,
 		&i.LastActivityAt,
 		&i.Report,
 		&i.CreatedAt,
+		&i.Level,
 	)
 	return i, err
 }

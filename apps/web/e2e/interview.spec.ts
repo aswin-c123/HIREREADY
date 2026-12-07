@@ -2,7 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { JD, RESUME } from "./fixtures/interview";
 
 // Needs the brain running (real model or BRAIN_FAKE=1) and Ollama if real.
-test.setTimeout(300_000);
+test.setTimeout(480_000);
 
 async function register(page: Page, tag: string) {
   await page.goto("/register");
@@ -24,7 +24,7 @@ test("text interview: set up, review the plan, answer every question, read the r
 
   await page.getByLabel("Job description").fill(JD);
   await page.getByLabel("Your resume").fill(RESUME);
-  await page.getByRole("button", { name: "6", exact: true }).click();
+  await page.getByRole("button", { name: "10", exact: true }).click();
   await page.getByRole("button", { name: "Prepare my interview" }).click();
 
   // plan review

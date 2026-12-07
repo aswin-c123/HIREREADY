@@ -178,7 +178,7 @@ func (h *Handlers) brainReq(iv gen.Interview, topics []Topic, enabled []int, las
 	in := make([]TopicIn, 0, len(enabled))
 	for _, i := range enabled {
 		t := topics[i]
-		in = append(in, TopicIn{Title: t.Title, Question: t.Question, Kind: t.Kind, KeyPoints: t.KeyPoints})
+		in = append(in, TopicIn{Title: t.Title, Question: t.Question, Kind: t.Kind, KeyPoints: nonNil(t.KeyPoints), FollowUp: t.FollowUp})
 	}
 	fu, cl := 0, 0
 	hist := []Msg{}

@@ -31,10 +31,7 @@ def respond(name: str, messages: list[dict], schema: dict) -> dict[str, Any]:
         known = [s for s in ["Java", "Python", "SQL", "MySQL", "Spring Boot", "Docker", "Git", "React", "HTML", "CSS"] if s.lower() in text.lower()]
         return {"skills": known, "projects": [{"name": b.split(":")[0][:40], "quote": b} for b in bullets[:2]], "claims": [{"quote": b} for b in bullets[2:4]]}
     if name.startswith("q_"):
-        if name.startswith("q_cs"):
-            stem = _after("EXAM QUESTION", user)
-            return {"question": f"Can you explain this in your own words: {stem.rstrip('?.')}?", "key_points": ["Explains the main idea correctly", "Gives a short example", "Mentions the trade-off or edge case"]}
-        material = _after("SKILL", user) or _after("RESUME LINE", user) or _after("TOPIC", user)
+        material = _after("SKILL", user) or _after("RESUME LINE", user)
         return {"question": f"Can you tell me about {material}, and how you have used it?", "key_points": ["Explains the idea clearly", "Gives a concrete example", "Mentions a problem and a solution"]}
     if name == "interviewer":
         allowed = schema["properties"]["action"]["enum"]

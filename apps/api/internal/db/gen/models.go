@@ -171,6 +171,7 @@ type Interview struct {
 	LastActivityAt time.Time       `json:"last_activity_at"`
 	Report         []byte          `json:"report"`
 	CreatedAt      time.Time       `json:"created_at"`
+	Level          string          `json:"level"`
 }
 
 type InterviewEval struct {

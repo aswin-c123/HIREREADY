@@ -47,20 +47,18 @@ def authed(x_internal_key: str = Header(default="")) -> None:
         raise HTTPException(401, "unauthorised")
 
 
-class BankQ(BaseModel):
-    id: str
-    topic: str = ""
-    stem: str
-    answer: str
-    explanation: str
-
-
 class PlanReq(BaseModel):
     jd_text: str = Field(min_length=40, max_length=20000)
     resume_text: str = Field(min_length=100, max_length=20000)
     kind: str = Field(pattern="^(technical|hr|mixed)$")
-    questions: int = Field(ge=5, le=12)
-    bank: list[BankQ] = []
+    questions: int = Field(ge=5, le=20)
+    level: str = Field(default="auto", pattern="^(auto|fresher|mid|senior)$")
+    avoid: list[str] = Field(default=[], max_length=500)  # bank question ids this person was asked before
+
+    @field_validator("avoid", mode="before")
+    @classmethod
+    def _no_null_avoid(cls, v: Any) -> Any:
+        return v or []
 
 
 class TopicIn(BaseModel):
@@ -68,6 +66,7 @@ class TopicIn(BaseModel):
     question: str
     kind: str
     key_points: list[str] = []
+    follow_up: str = ""
 
 
 class Msg(BaseModel):
@@ -132,7 +131,7 @@ async def extract(file: UploadFile = File(...)) -> JSONResponse:
 async def plan(req: PlanReq) -> JSONResponse:
     try:
         out = await asyncio.wait_for(make_plan(app.state.plan_graph, jd_text=req.jd_text, resume_text=req.resume_text, kind=req.kind, n=req.questions,
-                                               bank=[b.model_dump() for b in req.bank]), timeout=180)
+                                               level=req.level, avoid=req.avoid), timeout=180)
     except (asyncio.TimeoutError, LLMError) as e:
         return JSONResponse({"error": {"code": "brain_unavailable", "message": str(e)[:200] or "timeout"}}, status_code=503)
     return JSONResponse(out)

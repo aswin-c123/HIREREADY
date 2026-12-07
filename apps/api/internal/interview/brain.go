@@ -79,20 +79,13 @@ func statusOf(h Health) string {
 
 // ---- request and response shapes (they mirror apps/brain/brain/app.py) ----
 
-type BankQ struct {
-	ID          string `json:"id"`
-	Topic       string `json:"topic"`
-	Stem        string `json:"stem"`
-	Answer      string `json:"answer"`
-	Explanation string `json:"explanation"`
-}
-
 type PlanReq struct {
-	JDText     string  `json:"jd_text"`
-	ResumeText string  `json:"resume_text"`
-	Kind       string  `json:"kind"`
-	Questions  int     `json:"questions"`
-	Bank       []BankQ `json:"bank"`
+	JDText     string   `json:"jd_text"`
+	ResumeText string   `json:"resume_text"`
+	Kind       string   `json:"kind"`
+	Questions  int      `json:"questions"`
+	Level      string   `json:"level"`
+	Avoid      []string `json:"avoid"` // bank question ids asked before
 }
 
 type PlanResp struct {
@@ -107,6 +100,7 @@ type TopicIn struct {
 	Question  string   `json:"question"`
 	Kind      string   `json:"kind"`
 	KeyPoints []string `json:"key_points"`
+	FollowUp  string   `json:"follow_up"`
 }
 
 type Msg struct {

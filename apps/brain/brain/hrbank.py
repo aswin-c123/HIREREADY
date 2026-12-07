@@ -73,6 +73,19 @@ HR: dict[str, dict] = {
             "Shows commitment to learning",
         ],
     },
+    "pressure": {"title": "Working under pressure", "question": "Tell me about a time you had to deliver something under a tight deadline. How did you manage it?", "key_points": STAR},
+    "mistake": {"title": "A mistake you made", "question": "Tell me about a mistake you made in your work or studies. What did you do next?", "key_points": STAR},
+    "feedback": {"title": "Receiving feedback", "question": "Tell me about a piece of critical feedback you received. How did you respond to it?", "key_points": STAR},
+    "learning": {"title": "Learning something quickly", "question": "Tell me about a time you had to learn something new quickly. How did you go about it?", "key_points": STAR},
+    "leadership": {"title": "Taking the lead", "question": "Tell me about a time you took the lead without being asked. What happened?", "key_points": STAR},
+    "proud": {"title": "Work you are proud of", "question": "What is the piece of work you are most proud of, and why?", "key_points": [
+        "Names one specific piece of work", "Explains their own contribution", "Says what the result was and why it mattered"]},
+    "priorities": {"title": "Choosing priorities", "question": "You have three urgent tasks and time for only two. How do you decide?", "key_points": [
+        "Weighs impact and urgency", "Communicates early with the people affected", "Gives an example or a clear method"]},
+    "unclear": {"title": "Unclear requirements", "question": "What do you do when a task is unclear and the person who asked is busy?", "key_points": [
+        "Writes down assumptions and questions", "Makes safe progress without guessing on risky parts", "Confirms the understanding early"]},
+    "motivation": {"title": "What motivates you", "question": "What kind of work gives you energy, and what drains it?", "key_points": [
+        "Gives a concrete example of motivating work", "Is honest about what is harder for them", "Connects it to this role"]},
     "closing": {
         "title": "Your questions for us",
         "question": "Before we finish, do you have any questions for me?",
@@ -82,22 +95,13 @@ HR: dict[str, dict] = {
 
 # which HR items each interview type uses, in order of preference
 HR_ORDER = {
-    "hr": ["why_role", "strengths", "teamwork", "conflict", "weakness", "failure", "goals"],
-    "technical": ["teamwork", "failure"],
-    "mixed": ["teamwork", "conflict", "failure"],
+    "hr": ["why_role", "strengths", "teamwork", "conflict", "weakness", "failure", "pressure", "feedback", "goals", "mistake",
+           "learning", "leadership", "proud", "priorities", "unclear", "motivation"],
+    "technical": ["teamwork", "failure", "pressure"],
+    "mixed": ["teamwork", "why_role", "conflict", "failure", "strengths", "pressure", "weakness", "goals"],
 }
 
 SOFT_WORDS = ("communicat", "team", "collaborat", "leadership", "problem solving", "problem-solving", "attitude", "learn",
               "motivat", "fast-paced", "self-starter", "ownership", "adaptab", "interpersonal", "detail")
-
-DSA_TOPICS = [
-    "arrays and hash maps and when you would choose each",
-    "stacks and queues and a real use for each",
-    "time complexity and how you would compare two solutions",
-    "linked lists compared with arrays",
-    "recursion and when it becomes a problem",
-    "sorting and how you would choose an algorithm",
-    "trees or graphs and one problem they solve",
-]
 
 ACKS = ["Okay, thank you.", "Alright.", "Got it, thanks.", "I see.", "Okay.", "Thanks for that."]

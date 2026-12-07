@@ -221,6 +221,7 @@ type createReq struct {
 	Kind      string `json:"kind"`
 	Mode      string `json:"mode"`
 	Questions int    `json:"questions"`
+	Level     string `json:"level"`
 }
 
 func (h *Handlers) Create(c *gin.Context) {
@@ -231,6 +232,9 @@ func (h *Handlers) Create(c *gin.Context) {
 		return
 	}
 	r.JD, r.Resume = cleanText(r.JD), cleanText(r.Resume)
+	if r.Level == "" {
+		r.Level = "auto"
+	}
 	switch {
 	case len(r.JD) < 60:
 		fail(c, 400, "jd_short", "The job description is too short. Paste the whole posting.")
@@ -247,8 +251,11 @@ func (h *Handlers) Create(c *gin.Context) {
 	case r.Mode != "voice" && r.Mode != "text":
 		fail(c, 400, "bad_request", "Choose voice or text")
 		return
-	case r.Questions != 6 && r.Questions != 8 && r.Questions != 10:
-		fail(c, 400, "bad_request", "Choose 6, 8 or 10 questions")
+	case r.Questions != 10 && r.Questions != 15 && r.Questions != 20:
+		fail(c, 400, "bad_request", "Choose 10, 15 or 20 questions")
+		return
+	case r.Level != "auto" && r.Level != "fresher" && r.Level != "mid" && r.Level != "senior":
+		fail(c, 400, "bad_request", "Choose the experience level")
 		return
 	}
 	if st, _ := h.Brain.Status(c); st == "offline" {
@@ -267,7 +274,7 @@ func (h *Handlers) Create(c *gin.Context) {
 	defer tx.Rollback(c)
 	q := h.Q.WithTx(tx)
 	_, _ = q.InterviewDiscardUnstarted(c, uid) // an earlier plan that was never started is replaced
-	id, err := q.InterviewCreate(c, gen.InterviewCreateParams{UserID: uid, Kind: r.Kind, Mode: r.Mode, QuestionCount: int32(r.Questions), JdText: r.JD, ResumeText: r.Resume})
+	id, err := q.InterviewCreate(c, gen.InterviewCreateParams{UserID: uid, Kind: r.Kind, Mode: r.Mode, QuestionCount: int32(r.Questions), JdText: r.JD, ResumeText: r.Resume, Level: r.Level})
 	if err == nil {
 		err = q.JobEnqueue(c, gen.JobEnqueueParams{InterviewID: id, Kind: "plan"})
 	}

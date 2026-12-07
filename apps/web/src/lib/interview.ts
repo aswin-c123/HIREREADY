@@ -9,7 +9,7 @@ export type Line = { role: "interviewer" | "candidate"; text: string };
 export type Requirement = { name: string; must_have: boolean; state: string; note: string };
 export type Interview = {
   id: string; status: string; kind: string; mode: string; role: string; error: string;
-  analysis: { role?: string; level?: string; requirements?: Requirement[]; claims?: string[] } | null;
+  analysis: { role?: string; level?: string; level_source?: string; requirements?: Requirement[]; claims?: string[] } | null;
   topics: Topic[]; warnings: string[]; question_count: number; planned_seconds: number;
   created_at: string; started_at: string | null; ended_at: string | null;
   awaiting: "" | "answer" | "question"; current: TurnView | null; transcript: Line[]; progress: Progress; elapsed_seconds?: number;

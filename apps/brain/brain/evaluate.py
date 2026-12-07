@@ -34,7 +34,12 @@ def strip_injection(answer: str) -> tuple[str, bool]:
     return " ".join(keep), len(keep) != len(parts)
 
 
-def score_points(key_points: list[str], points: list[dict], answer: str, personal: bool = False) -> tuple[float, list[str]]:
+def _stem(text: str) -> str:
+    """Word endings off, so "expiry times" is found in "an expiry time" and "updating" in "updated"."""
+    return re.sub(r"(?i)\b([a-z]{3,}?)(?:ing|ed|es|s|e)\b", r"\1", text)
+
+
+def score_points(key_points: list[str], points: list[dict], answer: str, personal: bool = False, reference: str = "") -> tuple[float, list[str]]:
     """Accuracy 0 to 10 from the verified points, and the final yes/partial/no per point."""
     final: list[str] = []
     total = 0.0
@@ -43,11 +48,12 @@ def score_points(key_points: list[str], points: list[dict], answer: str, persona
         quote = str(p.get("quote", "")).strip()
         if c in ("yes", "partial"):
             # the quote must really come from the answer, and the answer must touch the key point's own words
-            grounded = len(quote) >= 4 and overlap(quote, answer) >= 0.8
+            grounded = len(quote) >= 4 and overlap(_stem(quote), _stem(answer)) >= 0.8
             # Key points about a person's own experience are abstract ("Describes a specific situation"), so they share few
             # words with a good answer. For those, a real quote of a few words is the evidence. For subject questions
             # the answer must also touch the key point's own words.
-            related = personal or overlap(kp, answer) >= 0.15 or len(quote.split()) >= 5
+            related = (personal or overlap(_stem(kp), _stem(answer)) >= 0.15 or len(quote.split()) >= 5
+                       or bool(reference) and len(quote.split()) >= 3 and overlap(_stem(quote), _stem(reference)) >= 0.5)  # the words of a right answer
             if not grounded:
                 c = "no"
             elif not related:
@@ -133,7 +139,8 @@ async def evaluate(llm: LLM, q: dict) -> dict:
                    stats=stats, graded=False, status="failed", error=str(e)[:160])
         out["trace"] = [{"name": "evaluate", "ms": 0, "model": "", "level": -1, "ok": False, "tokens": 0, "note": str(e)[:120]}]
         return out
-    accuracy, final = score_points(key_points, data["points"], answer, personal=kind in PERSONAL_KINDS)
+    accuracy, final = score_points(key_points, data["points"], answer, personal=kind in PERSONAL_KINDS,
+                                   reference=(ref.get("answer", "") + " " + ref.get("explanation", "")) if ref else "")
     if word_count(answer) < 5:
         accuracy = min(accuracy, 1.0)
     comm, stats = communication_score(str(data.get("clarity", "ok")), answer, int(q.get("answer_ms") or 0))

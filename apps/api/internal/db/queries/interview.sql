@@ -1,6 +1,6 @@
 -- name: InterviewCreate :one
-INSERT INTO interviews (user_id, kind, mode, question_count, jd_text, resume_text)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO interviews (user_id, kind, mode, question_count, jd_text, resume_text, level)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
 RETURNING id;
 
 -- name: InterviewDiscardUnstarted :execrows
@@ -65,18 +65,12 @@ DELETE FROM interviews WHERE id = $1 AND user_id = $2;
 -- name: InterviewStale :many
 SELECT id FROM interviews WHERE status = 'active' AND last_activity_at < now() - interval '10 minutes';
 
--- name: InterviewBank :many
--- Core CS questions that have a stored explanation, weakest topics first, to ask in spoken form.
-SELECT q.id, t.name AS topic, q.stem, q.options, q.correct_index, q.explanation
-FROM apt_questions q
-JOIN apt_topics t ON t.id = q.topic_id
-JOIN apt_subjects s ON s.id = t.subject_id
-LEFT JOIN apt_user_topic_stats st ON st.topic_id = t.id AND st.user_id = $1
-WHERE q.status = 'active' AND s.is_live AND s.module = 'corecs'
-  AND length(q.explanation) BETWEEN 60 AND 700
-  AND q.stem !~* '(following|which of these|which one|statement|above|below|true or false|all of the|none of the|except|not true)'
-ORDER BY COALESCE(st.correct::float8 / NULLIF(st.answered, 0), 0.5) + random() * 0.4
-LIMIT $2;
+-- name: InterviewAsked :many
+-- Bank questions this person met in their last five interviews, so a new one asks different ones.
+SELECT DISTINCT (t.value -> 'reference' ->> 'bank_id')::text AS bank_id
+FROM (SELECT topics FROM interviews WHERE user_id = $1 AND interviews.id <> $2 ORDER BY created_at DESC LIMIT 5) i
+CROSS JOIN LATERAL jsonb_array_elements(i.topics) AS t(value)
+WHERE t.value -> 'reference' ->> 'bank_id' IS NOT NULL;
 
 -- name: TurnInsert :one
 INSERT INTO interview_turns (interview_id, seq, topic_idx, kind, question, flags)

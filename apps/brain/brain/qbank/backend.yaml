@@ -1,0 +1,108 @@
+# Spoken interview questions written for HireReady (AI-written, not copied from any dataset).
+# Each entry: [question, [what a good answer does], ideal answer, follow-up]
+- id: nodejs
+  name: Node.js
+  order: 60
+  aliases: [node.js, nodejs, express.js, nestjs]
+  cased: [Node, Express]
+  questions:
+    basic:
+      - ["What is Node.js, and what kind of work is it good at?", ["Explains it runs JavaScript outside the browser", "Explains non blocking input and output", "Contrasts it with heavy processor work"], "Node.js is a JavaScript runtime with non blocking input and output on an event loop. It handles many connections that mostly wait on networks or disks, such as APIs and real time apps. Heavy computation blocks the loop.", "What happens to other requests if one request runs a long loop?"]
+      - ["What is middleware in Express?", ["Explains functions that run in order on a request", "Mentions calling next or ending the response", "Gives examples such as logging or authentication"], "Middleware are functions that receive the request, response and next, and run in the order registered. Each can change the request, end the response or call next. Logging, authentication, body parsing and error handling are typical.", "How do you write an error handling middleware?"]
+    intermediate:
+      - ["How would you handle errors in an Express API so the server does not crash?", ["Mentions catching errors in async handlers", "Describes a central error handler", "Mentions logging and safe messages to the client"], "Wrap async handlers or use a version that forwards rejected promises, send errors to one central error middleware, log details, return a safe message and the right status, and treat unhandled rejections as bugs with a clean restart.", "Why should you not send the stack trace to the client?"]
+      - ["You need to process a large file in Node. How would you do it without running out of memory?", ["Suggests streams instead of reading it all", "Explains processing in chunks", "Mentions handling backpressure safely"], "Use streams to read, transform and write in chunks rather than loading the whole file. Connect them with pipeline, which handles errors and backpressure, so a fast reader does not overwhelm a slow writer.", "What is backpressure?"]
+    advanced:
+      - ["How would you use all the processor cores of a server with a Node application?", ["Mentions multiple processes, cluster or containers", "Mentions worker threads for processor heavy tasks", "Explains keeping state outside the process"], "Run several instances with cluster, a process manager or several containers behind a load balancer, and move heavy computation to worker threads or a job queue. Keep sessions and shared state in a store such as Redis so any instance can serve.", "What breaks if you keep user sessions in memory?"]
+
+- id: python
+  name: Python
+  order: 62
+  aliases: [python]
+  questions:
+    basic:
+      - ["What is the difference between a list and a tuple in Python?", ["Explains lists can change and tuples cannot", "Mentions tuples can be dictionary keys", "Gives a use for each"], "Lists are mutable and used for collections that change. Tuples are immutable, often used for fixed records, and can be dictionary keys when their contents are hashable.", "Can a tuple that contains a list be used as a dictionary key?"]
+      - ["How does a Python dictionary work, and why is lookup fast?", ["Explains key hashing", "States average constant time lookup", "Mentions keys must be hashable or collisions"], "A dictionary is a hash table: the key is hashed to find its slot, so lookup, insert and delete are constant time on average. Keys must be hashable, and many collisions would make it slower.", "Why can a list not be a key?"]
+    intermediate:
+      - ["What is a decorator, and when would you write one?", ["Explains it wraps a function to add behaviour", "Gives a use such as logging, caching or access checks", "Mentions preserving the original function details"], "A decorator is a function that takes a function and returns a new one that adds behaviour, written with the at sign. Uses include logging, timing, caching, retries and permission checks. functools wraps keeps the name and docstring.", "How would you write a decorator that takes an argument?"]
+      - ["What is a generator, and why would you use one instead of a list?", ["Explains values are produced one at a time with yield", "Mentions lower memory use", "Notes it can be consumed only once"], "A generator function uses yield to produce values lazily, keeping its state between them. It suits large or endless sequences and pipelines because it does not build everything in memory. It can be iterated only once.", "How is a generator expression different from a list comprehension?"]
+      - ["What is the difference between threading, multiprocessing and asyncio in Python?", ["Mentions the global interpreter lock", "Matches processes to processor heavy work", "Matches asyncio or threads to waiting on input and output"], "Because of the global interpreter lock, threads in standard CPython mostly help with waiting on input and output. Processes run in parallel for processor heavy work. asyncio handles many waiting tasks on one thread with cooperative scheduling.", "What happens if you call a blocking function inside an async function?"]
+    advanced:
+      - ["A Python service is using more and more memory. How would you investigate it?", ["Mentions measuring with tools such as tracemalloc", "Names causes such as growing caches or lingering references", "Describes confirming the fix"], "Watch memory over time, compare tracemalloc snapshots to find allocating lines, and check for unbounded caches, global lists, reference cycles with finalisers and leaking extensions. Bound caches, release references and confirm under load.", "How does Python free memory?"]
+
+- id: python-web
+  name: Python web APIs
+  order: 64
+  aliases: [django, fastapi, flask, django rest framework, drf]
+  questions:
+    basic:
+      - ["What is the difference between Django and FastAPI, and when would you pick each?", ["Explains Django includes many features built in", "Explains FastAPI is API focused with type based validation", "Gives a project that suits each"], "Django comes with an ORM, admin, authentication and templates, good for full web applications. FastAPI is a lighter API framework with validation from type hints, async support and automatic documentation, good for services and APIs.", "What does FastAPI do with your type hints?"]
+      - ["What is an ORM, and what does it save you from writing?", ["Explains mapping tables to objects", "Mentions less handwritten SQL and protection from injection", "Notes the cost, such as hidden queries"], "An object relational mapper lets you query and change tables through classes and objects. It reduces boilerplate SQL, parameterises queries and handles migrations in some tools, but can hide slow or repeated queries.", "When would you write raw SQL anyway?"]
+    intermediate:
+      - ["What is the N plus one query problem, and how do you fix it?", ["Explains one query per row after the first query", "Names select related, prefetch or joins", "Mentions how to detect it"], "Loading a list and then one related record per item runs N extra queries. Fetch related data together with joins or select_related and prefetch_related, and detect it by logging queries or using a debug toolbar.", "What is the difference between select related and prefetch related?"]
+      - ["How would you validate incoming data and return useful errors from an API?", ["Mentions schemas or serializers", "Mentions the correct status codes", "Describes clear field level messages"], "Define request schemas or serializers with types and rules, reject bad input at the boundary with status 400 or 422 and per field messages, never trust the client, and keep business rule checks in one place.", "Where should a rule such as unique email be enforced?"]
+    advanced:
+      - ["An endpoint has to do something slow, such as sending many emails. How would you design it?", ["Moves the work to a background queue", "Returns quickly with a way to check status", "Handles retries without doing the work twice"], "Accept the request, store a job and return 202 with an id. A worker such as Celery processes it with retries, backoff and idempotency, failures go to a dead letter queue, and the client polls or is notified.", "How do you make sure a retried job does not send the same email twice?"]
+
+- id: java
+  name: Java
+  order: 66
+  aliases: [java, jvm, core java]
+  questions:
+    basic:
+      - ["What is the difference between an interface and an abstract class in Java?", ["Explains a class implements many interfaces but extends one class", "Explains abstract classes can hold state and constructors", "Gives when to use each"], "A class can implement many interfaces but extend only one class. Abstract classes can have fields, constructors and shared code. Interfaces define a capability, though they may have default methods, and hold no instance state.", "When would you add a default method to an interface?"]
+      - ["Why must you override hashCode when you override equals?", ["States equal objects must have equal hash codes", "Explains effect on hash based collections", "Mentions consistency with the fields used"], "Hash collections use the hash code to find a bucket before calling equals. If equal objects give different hash codes, lookups in a HashMap or HashSet fail. Use the same fields in both and avoid changing them while stored.", "What happens if you change a key after putting it in a map?"]
+    intermediate:
+      - ["How does a HashMap work inside Java?", ["Describes hashing to a bucket array", "Explains collision handling with lists or trees", "Mentions resizing and load factor"], "The key's hash picks a bucket. Colliding entries are chained in a list that becomes a tree when long. When size passes the load factor threshold the table doubles. Average operations are constant time. It is not thread safe.", "What would you use if several threads write to it?"]
+      - ["What is the difference between checked and unchecked exceptions?", ["Explains checked ones must be declared or caught", "Explains unchecked ones extend RuntimeException", "Gives guidance on when to use each"], "Checked exceptions are verified by the compiler and must be caught or declared, used for recoverable conditions such as input and output failures. Unchecked exceptions extend RuntimeException and usually signal programming errors.", "What does try with resources do for you?"]
+    advanced:
+      - ["How does garbage collection work in the JVM, and what would you look at if pauses were too long?", ["Explains reachability and generations", "Names a collector such as G1 or ZGC", "Mentions logs, heap size or allocation rate"], "Objects unreachable from roots are reclaimed. Young objects are collected often and survivors promoted. For long pauses, read GC logs, check allocation rate and leaks, size the heap, and consider G1 tuning or a low pause collector such as ZGC.", "Can Java have a memory leak? How?"]
+      - ["What does the volatile keyword guarantee, and what does it not?", ["Explains visibility between threads", "Explains it does not make compound actions atomic", "Suggests locks or atomic classes"], "volatile guarantees that writes are visible to other threads and are not reordered around it. It does not make read modify write such as increment atomic, for which you need synchronized, a lock or an atomic class.", "Why is count plus plus unsafe on a volatile field?"]
+
+- id: spring
+  name: Spring Boot
+  order: 68
+  aliases: [spring boot, springboot, spring framework, hibernate, jpa]
+  cased: [Spring]
+  questions:
+    basic:
+      - ["What is dependency injection, and why does Spring use it?", ["Explains objects receive their dependencies instead of creating them", "Mentions the container manages beans", "Gives a benefit such as testing or loose coupling"], "Instead of a class creating what it needs, the container builds objects and passes them in, usually through the constructor. This keeps classes loosely coupled and easy to test with substitutes.", "Why is constructor injection preferred over field injection?"]
+    intermediate:
+      - ["What does the Transactional annotation do, and when can it silently not work?", ["Explains it wraps the method in a database transaction", "Mentions rollback rules", "Mentions self invocation or non public methods"], "Spring's proxy starts a transaction around the method and commits or rolls back. It rolls back on runtime exceptions by default. Calling the method from the same class bypasses the proxy, so no transaction starts.", "Which exceptions roll back by default?"]
+      - ["How would you structure a REST service in Spring Boot?", ["Separates controller, service and data layers", "Mentions data transfer objects and validation", "Mentions central exception handling"], "Controllers handle HTTP and validation, services hold business rules and transactions, repositories access data. Use DTOs rather than exposing entities, and handle exceptions centrally with controller advice.", "Why not return your database entity directly?"]
+    advanced:
+      - ["A Spring service with JPA became slow. How would you find the cause?", ["Checks the generated SQL", "Mentions lazy loading and N plus one", "Mentions indexes, pools or profiling"], "Log the SQL and time requests, look for N plus one from lazy loading and fix with fetch joins or entity graphs, check indexes with explain, connection pool exhaustion and transactions held open too long, then profile.", "What causes a lazy initialisation exception?"]
+
+- id: go
+  name: Go
+  order: 70
+  aliases: [golang]
+  cased: [Go]
+  questions:
+    basic:
+      - ["What is a goroutine, and how is it different from an operating system thread?", ["Explains it is a lightweight unit scheduled by Go", "Mentions small growing stacks", "Mentions many goroutines share few threads"], "A goroutine is a function running concurrently, scheduled by the Go runtime onto a few operating system threads. It starts with a small stack that grows, so thousands are cheap, and switching is lighter than between threads.", "What happens to your goroutines when main returns?"]
+      - ["How does error handling work in Go?", ["Explains errors are returned values", "Mentions wrapping and checking with errors Is or As", "Mentions panic is for unexpected failures"], "Functions return an error as a value which the caller checks. Add context by wrapping with the percent w verb and inspect with errors.Is or errors.As. panic is reserved for programmer errors or unrecoverable states.", "What does defer do, and in what order do deferred calls run?"]
+      - ["What is the difference between a slice and an array in Go?", ["Explains arrays have fixed size", "Explains a slice refers to an underlying array with length and capacity", "Mentions append may allocate a new array"], "An array's length is part of its type and it is copied by value. A slice is a view with pointer, length and capacity. Append reuses the array while capacity remains and otherwise allocates a new one.", "Two slices share an array. What can go wrong when you append?"]
+    intermediate:
+      - ["How do channels work, and when would you use a mutex instead?", ["Explains channels pass values and synchronise", "Explains buffered and unbuffered behaviour", "Suggests a mutex for guarding shared state"], "Channels send values between goroutines. An unbuffered send waits for a receiver, a buffered one waits only when full. Use them to hand off ownership or signal. For protecting a shared map or counter, a mutex is simpler.", "What happens when you send on a closed channel?"]
+      - ["How would you stop a group of goroutines when a request is cancelled?", ["Uses context cancellation", "Selects on the done channel", "Waits for them to finish, avoiding leaks"], "Pass a context, have each goroutine select on ctx.Done alongside its work, and wait with a WaitGroup or errgroup. Make sure sends cannot block forever, otherwise goroutines leak.", "How would you notice a goroutine leak in production?"]
+      - ["What is an interface in Go, and how does a type satisfy one?", ["Explains it is a set of methods", "Explains satisfaction is implicit", "Mentions keeping interfaces small or defined by the consumer"], "An interface lists methods. Any type with those methods satisfies it without declaring so. Small interfaces defined where they are used keep packages decoupled and make testing easy.", "Why can a nil pointer stored in an interface not equal nil?"]
+    advanced:
+      - ["A Go service is using too much CPU and memory under load. How would you profile and improve it?", ["Uses pprof for CPU and heap", "Mentions reducing allocations", "Verifies with benchmarks"], "Capture CPU and heap profiles with pprof, find hot paths and heavy allocations, preallocate, reuse buffers with sync.Pool where measured, reduce conversions and lock contention, and confirm with benchmarks before and after.", "How does escape analysis affect allocations?"]
+      - ["How would you find and fix a data race in Go?", ["Mentions the race detector", "Explains unsynchronised access with at least one write", "Fixes with mutex, atomics or channels"], "Run tests and a staging build with the race flag. A race is concurrent access to the same memory where one writes without synchronisation. Fix by guarding with a mutex, using atomics, or giving one goroutine ownership.", "Is a map safe for concurrent writes?"]
+
+- id: rest-api
+  name: APIs
+  order: 80
+  aliases: [restful, rest api, rest apis, api design, apis, graphql, grpc, microservices]
+  cased: [REST]
+  questions:
+    basic:
+      - ["What is the difference between GET, POST, PUT and DELETE?", ["Explains what each method is for", "Mentions which are safe or idempotent", "Gives an example with a resource"], "GET reads without changing anything. POST creates or triggers an action. PUT replaces a resource and DELETE removes it. GET is safe, and GET, PUT and DELETE are idempotent, meaning repeating them has the same effect.", "How is PATCH different from PUT?"]
+      - ["Which HTTP status codes do you use most, and what do they mean?", ["Explains success codes such as 200 and 201", "Distinguishes client errors such as 400, 401, 403 and 404", "Explains server errors such as 500"], "200 is success, 201 created, 204 success with no body. 400 is a bad request, 401 not authenticated, 403 not allowed, 404 not found, 409 conflict, 429 too many requests. 500 and 503 are server side failures.", "What is the difference between 401 and 403?"]
+    intermediate:
+      - ["How would you design login and keep a user signed in?", ["Explains hashing passwords with a slow algorithm", "Compares sessions with tokens", "Mentions expiry, secure cookies or revocation"], "Verify the password against a salted slow hash such as bcrypt or argon2, then issue a server session or a short lived signed token with refresh. Store it in an HttpOnly secure cookie, set expiry, support logout and rate limit attempts.", "How would you log out a user whose token has not expired?"]
+      - ["How would you design pagination for an endpoint that returns many records?", ["Compares offset and cursor pagination", "Mentions a stable sort order", "Explains the cost of large offsets"], "Offset and limit is simple but slows on large offsets and skips or repeats rows when data changes. Cursor pagination on an indexed, unique sort key is stable and fast. Return the next cursor and cap the page size.", "What do you use as a cursor if many rows share a timestamp?"]
+    advanced:
+      - ["A payment request may be retried by the client. How do you make sure the customer is not charged twice?", ["Uses an idempotency key", "Stores the key with the result atomically", "Handles concurrent duplicate requests"], "The client sends an idempotency key. The server records it with a unique constraint in the same transaction as the charge intent, returns the stored result for repeats, blocks concurrent duplicates and passes the key to the payment provider.", "What if your server crashes after calling the provider but before saving?"]
+      - ["How would you protect a public API from abuse and overload?", ["Mentions rate limiting", "Mentions authentication and input limits", "Describes graceful degradation or timeouts"], "Authenticate callers, rate limit per key and address with a token bucket, cap payload and page sizes, set timeouts, shed load with 429 or 503 and retry hints, cache where possible and monitor for unusual patterns.", "How does a token bucket work?"]

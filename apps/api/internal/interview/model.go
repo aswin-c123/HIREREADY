@@ -4,8 +4,6 @@ import (
 	"encoding/json"
 	"strings"
 	"unicode"
-
-	"hireready/api/internal/db/gen"
 )
 
 // Topic is one planned question. Its question, key points and reference stay on the server until the report.
@@ -21,6 +19,7 @@ type Topic struct {
 	Quote       *string         `json:"quote"`
 	Requirement *string         `json:"requirement"`
 	Reference   json.RawMessage `json:"reference"`
+	FollowUp    string          `json:"follow_up,omitempty"` // a prepared follow-up from the question bank
 	Enabled     bool            `json:"enabled"`
 }
 
@@ -104,18 +103,6 @@ func roleOf(analysis json.RawMessage) string {
 	}
 	_ = json.Unmarshal(analysis, &a)
 	return a.Role
-}
-
-func bankFrom(rows []gen.InterviewBankRow) []BankQ {
-	out := make([]BankQ, 0, len(rows))
-	for _, r := range rows {
-		var opts []string
-		if json.Unmarshal(r.Options, &opts) != nil || int(r.CorrectIndex) >= len(opts) {
-			continue
-		}
-		out = append(out, BankQ{ID: r.ID.String(), Topic: r.Topic, Stem: r.Stem, Answer: opts[r.CorrectIndex], Explanation: r.Explanation})
-	}
-	return out
 }
 
 func mustJSON(v any) json.RawMessage {

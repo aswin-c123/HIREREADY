@@ -1,0 +1,152 @@
+# Spoken interview questions written for HireReady (AI-written, not copied from any dataset).
+# Each entry: [question, [what a good answer does], ideal answer, follow-up]
+- id: system-design
+  name: System design
+  order: 120
+  aliases: [system design, scalability, scalable, load balancing, high availability, architecture, nginx, haproxy]
+  questions:
+    basic:
+      - ["What is the difference between scaling up and scaling out?", ["Explains bigger machine versus more machines", "Mentions a limit or cost of scaling up", "Mentions what scaling out needs, such as statelessness"], "Scaling up gives one machine more resources, simple but limited and a single point of failure. Scaling out adds machines behind a load balancer, which needs stateless servers or shared storage.", "What does a load balancer do?"]
+    intermediate:
+      - ["How would you design a URL shortener?", ["Describes generating a unique short code", "Describes storage and fast lookup with caching", "Considers scale, redirects or collisions"], "Expose create and redirect endpoints, generate codes from a unique counter in base 62 or random with collision checks, store code to URL in a database, cache hot entries, redirect with 301 or 302, and rate limit creation.", "How would you count clicks without slowing redirects?"]
+      - ["When would you add a message queue between two services?", ["Explains decoupling and buffering spikes", "Mentions retries or asynchronous work", "Mentions costs such as duplicates or delay"], "A queue lets the producer continue without waiting, absorbs bursts and allows retries when the consumer is down. It adds delay and operational work, and consumers must handle duplicate and out of order messages.", "What is a dead letter queue?"]
+    advanced:
+      - ["Design a notification system that sends millions of messages a day. What are the main parts?", ["Describes queues and worker pools per channel", "Handles retries, deduplication and provider limits", "Considers user preferences and monitoring"], "An API accepts requests, applies preferences and templates, and enqueues per channel. Workers send through providers with rate limits, retries with backoff, idempotency and dead letter queues, while delivery status and metrics are stored.", "What happens when one provider is down?"]
+      - ["Your service must keep working when one server or one data centre fails. How would you design for that?", ["Removes single points of failure with redundancy", "Discusses data replication and failover", "Mentions health checks, timeouts or recovery goals"], "Run several instances across zones behind health checked load balancers, replicate data with a tested failover, use timeouts, retries with backoff and circuit breakers, define recovery time and data loss targets, and practise failures.", "What is the difference between recovery time and recovery point objectives?"]
+
+- id: caching
+  name: Caching
+  order: 122
+  aliases: [caching, cache, redis, memcached]
+  questions:
+    basic:
+      - ["What is caching, and where in a web application can you cache?", ["Explains storing results to avoid repeated work", "Names places such as browser, CDN, server or database", "Mentions data going stale"], "A cache keeps a copy of expensive results close to where they are needed: in the browser, a CDN, application memory, a store such as Redis, or the database. The cost is that data can become stale.", "What would you never cache for all users?"]
+    intermediate:
+      - ["How do you keep a cache from serving old data?", ["Mentions expiry times", "Mentions invalidating or updating on writes", "Notes the trade off between freshness and load"], "Set a time to live, delete or update entries when the data changes, as in cache aside, or version the keys. Choose by how stale the data may be, since shorter expiry means more database load.", "What is cache aside?"]
+    advanced:
+      - ["A popular cache entry expires and the database is suddenly flooded. How would you prevent that?", ["Identifies a cache stampede", "Suggests a lock or single flight refresh", "Suggests early or jittered expiry or serving stale"], "This is a stampede. Let one request rebuild the value while others wait or get the stale copy, add random jitter to expiry, refresh popular keys before they expire, and protect the database with limits.", "How would you handle requests for keys that do not exist?"]
+
+- id: concurrency
+  name: Concurrency
+  order: 124
+  aliases: [concurrency, concurrent, multithreading, multi-threading, parallelism, parallel programming]
+  questions:
+    basic:
+      - ["What is a race condition?", ["Explains results depend on timing of concurrent access", "Gives an example such as two increments", "Names a fix such as a lock or atomic"], "A race condition is when the outcome depends on the order in which concurrent operations happen, such as two threads incrementing a counter and losing an update. Locks, atomic operations or avoiding shared state fix it.", "Can a race condition happen between two servers and one database?"]
+    intermediate:
+      - ["What is the difference between a mutex and a semaphore?", ["Explains a mutex allows one holder", "Explains a semaphore allows a counted number", "Gives a use for each"], "A mutex gives exclusive access to one holder at a time, which releases it. A semaphore keeps a count of permits, so several can proceed, useful for limiting connections or signalling between threads.", "When would a read write lock help?"]
+    advanced:
+      - ["Many threads fight over one lock and throughput stops improving. What would you do?", ["Measures contention first", "Reduces the time or scope of the lock", "Suggests sharding, lock free or message passing"], "Confirm with profiling, shrink the critical section, move slow work outside, split the data into shards with their own locks, use read write locks or atomics, or give one thread ownership and pass messages.", "What is false sharing?"]
+
+- id: distributed-systems
+  name: Distributed systems
+  order: 126
+  aliases: [distributed systems, distributed system, consensus, replication, consistency, kafka, event driven]
+  questions:
+    basic:
+      - ["Why is a system spread over many machines harder to build than one on a single machine?", ["Mentions partial failures", "Mentions unreliable networks and delays", "Mentions clocks or consistency"], "Machines and networks fail independently, messages can be delayed, lost or repeated, clocks disagree, and keeping copies of data consistent needs coordination. You cannot always tell a slow node from a dead one.", "What should a client do when a request times out?"]
+    intermediate:
+      - ["How does data replication work, and what is replication lag?", ["Explains leader and follower copies", "Explains lag and stale reads", "Compares synchronous with asynchronous"], "A leader takes writes and sends them to followers that serve reads and take over on failure. Asynchronous replication is fast but followers lag, so reads can be stale and recent writes can be lost on failover.", "How would you let a user immediately see their own change?"]
+    advanced:
+      - ["What problem does a consensus algorithm such as Raft solve?", ["Explains agreeing on one order of operations despite failures", "Mentions leader election and majorities", "Gives where it is used"], "It lets a group of nodes agree on a log of operations even when some fail. A leader is elected and an entry is committed once a majority stores it, so the system stays correct during partitions. Used for coordination stores.", "Why do clusters usually have an odd number of nodes?"]
+      - ["How would you handle events that arrive late, duplicated or out of order?", ["Uses unique ids for deduplication", "Distinguishes event time from arrival time", "Describes how late data updates results"], "Give each event an id and source sequence, make processing idempotent, order and aggregate by event time with a lateness window, and recompute or correct results when late data arrives beyond it.", "What do you do when device clocks are wrong?"]
+
+- id: db-internals
+  name: Database internals
+  order: 128
+  aliases: [storage engine, storage internals, database internals, on-disk, compaction, write amplification, time-series, timeseries, lsm, b-tree, query engine, storage layer]
+  questions:
+    basic:
+      - ["What does a database do to avoid losing a committed write when the machine crashes?", ["Mentions a write ahead log", "Explains flushing to disk with fsync", "Describes replaying the log on recovery"], "Before changing data pages it appends the change to a write ahead log and flushes it to disk. After a crash it replays the log to redo committed work and discard incomplete transactions.", "Why is appending to a log faster than updating pages in place?"]
+    intermediate:
+      - ["How do B tree and LSM tree storage engines differ?", ["Explains B trees update pages in place", "Explains LSM trees buffer writes and merge sorted files", "Compares read, write and space costs"], "B trees keep sorted pages updated in place and give predictable reads. LSM trees buffer writes in memory, flush immutable sorted files and merge them later, giving fast writes at the cost of read and compaction overhead.", "What is a Bloom filter used for here?"]
+      - ["Why do column oriented layouts suit analytics and time series data?", ["Explains reading only needed columns", "Mentions better compression of similar values", "Mentions scanning efficiency or write cost"], "Storing each column together means queries read only what they need, and similar neighbouring values compress very well, for example delta encoding timestamps. Scans become fast, while single row writes are costlier.", "How would you compress a column of regular timestamps?"]
+    advanced:
+      - ["What is write amplification, and how would you reduce it?", ["Explains more bytes written to disk than the user wrote", "Links it to compaction or page updates", "Describes a trade off with read or space cost"], "It is the ratio of bytes written to storage against bytes from the user, caused by compaction, page rewrites and logs. Tune compaction strategy and file sizes, batch writes and compress, trading off read and space amplification.", "How do read, write and space amplification trade against each other?"]
+
+- id: security
+  name: Web security
+  order: 130
+  aliases: [security, owasp, authentication, authorization, oauth, jwt]
+  questions:
+    basic:
+      - ["What is the difference between authentication and authorisation?", ["Explains authentication proves identity", "Explains authorisation decides what is allowed", "Gives an example"], "Authentication checks who you are, for example with a password. Authorisation checks what that identity may do, for example whether a user can delete another user's post. Both are needed.", "Where should authorisation be checked?"]
+    intermediate:
+      - ["What is SQL injection, and how do you prevent it?", ["Explains user input changing the query", "Names parameterised queries", "Mentions least privilege or validation"], "Input concatenated into a query can change its meaning and expose or destroy data. Use parameterised queries or an ORM, validate input and give the database account only the rights it needs.", "Can an ORM still be vulnerable?"]
+      - ["What are XSS and CSRF, and how do you defend against them?", ["Explains XSS runs attacker scripts in the page", "Explains CSRF makes the browser send unwanted requests", "Names defences such as escaping, CSP, tokens or SameSite"], "XSS injects script into your page, defended by escaping output, avoiding raw HTML and a content security policy. CSRF abuses automatic cookies, defended by SameSite cookies, anti forgery tokens and checking origin.", "Does an HttpOnly cookie stop XSS?"]
+    advanced:
+      - ["How would you store and manage secrets such as API keys in a production system?", ["Keeps them out of code and logs", "Uses a secret manager or protected environment", "Mentions rotation and least privilege"], "Never commit them. Use a secret manager, inject at runtime, restrict access per service, rotate regularly and immediately after a leak, avoid logging them and scan repositories.", "A key was pushed to a public repository. What do you do first?"]
+
+- id: testing
+  name: Testing
+  order: 140
+  aliases: [testing, unit tests, unit testing, jest, pytest, junit, tdd, test automation, playwright, cypress, selenium]
+  questions:
+    basic:
+      - ["What is the difference between unit, integration and end to end tests?", ["Explains the scope of each", "Compares speed and reliability", "Gives an example"], "Unit tests check one piece in isolation and are fast. Integration tests check parts working together, such as code with a database. End to end tests drive the whole system as a user would, slower and more brittle.", "Which would you write most of, and why?"]
+    intermediate:
+      - ["How would you test code that calls an external service?", ["Isolates it behind an interface", "Uses mocks, fakes or recorded responses", "Covers failures and timeouts"], "Put the call behind an interface, use a fake or mock in unit tests, cover errors, timeouts and bad data, and keep a few contract or sandbox tests to make sure the fake still matches reality.", "What is the risk of mocking too much?"]
+    advanced:
+      - ["A test fails randomly in the build pipeline. How would you deal with it?", ["Treats flakiness as a bug to find", "Names causes such as timing, order or shared state", "Describes isolating and fixing it"], "Reproduce by repeating it, check timing assumptions, test order, shared data, clocks and network calls, replace sleeps with waits for conditions, isolate state, and quarantine only temporarily with a ticket.", "Why is retrying until it passes dangerous?"]
+
+- id: git
+  name: Git
+  order: 142
+  aliases: [git, github, gitlab, version control]
+  questions:
+    basic:
+      - ["What is the difference between git merge and git rebase?", ["Explains merge joins histories with a merge commit", "Explains rebase replays commits on a new base", "Warns about rewriting shared history"], "Merge combines branches and keeps their history with a merge commit. Rebase moves your commits on top of another branch for a linear history. Rebasing commits others already have causes trouble.", "How would you undo a commit that is already pushed?"]
+    intermediate:
+      - ["How do you work with a team on the same code without breaking the main branch?", ["Describes short lived branches and pull requests", "Mentions review and automated checks", "Mentions resolving conflicts early"], "Work in small short lived branches, open pull requests with review and automated tests, keep main always releasable and protected, and merge or rebase from main often to resolve conflicts early.", "How would you resolve a merge conflict?"]
+    advanced:
+      - ["A bug appeared somewhere in the last two hundred commits. How would you find the commit that caused it?", ["Uses git bisect or binary search", "Describes a reliable test for good or bad", "Follows up with a fix and a test"], "Use git bisect with a known good and bad commit and a script that reproduces the bug. It halves the range each step. Then understand the change, fix or revert it and add a test.", "What makes bisect easier in a codebase?"]
+
+- id: devops
+  name: Docker and Kubernetes
+  order: 150
+  aliases: [docker, kubernetes, k8s, containers, ci/cd, devops]
+  questions:
+    basic:
+      - ["What is a container, and how is it different from a virtual machine?", ["Explains containers share the host kernel", "Compares size and start time", "Mentions packaging an application with its dependencies"], "A container packages an application with its dependencies and runs as an isolated process sharing the host kernel, so it is small and starts quickly. A virtual machine runs a whole operating system on virtual hardware.", "What is the difference between an image and a container?"]
+    intermediate:
+      - ["How would you make a Docker image smaller and safer?", ["Mentions multi stage builds and small base images", "Mentions not running as root", "Mentions not baking in secrets"], "Use multi stage builds, a slim base, only needed files, layer caching order, pinned versions, a non root user, no secrets in the image, and scan it for known vulnerabilities.", "Why does the order of lines in a Dockerfile matter?"]
+      - ["What happens in a good pipeline between pushing code and it running in production?", ["Describes build and automated tests", "Describes deployment stages", "Mentions rollback or monitoring"], "The pipeline builds, lints and tests, produces a versioned artifact, deploys to staging, runs checks, then releases to production gradually with monitoring and a quick way to roll back.", "How would you release without downtime?"]
+    advanced:
+      - ["A pod in Kubernetes keeps restarting. How would you debug it?", ["Checks events, status and logs", "Considers probes, memory limits or configuration", "Describes a systematic narrowing down"], "Describe the pod for events and exit reason, read current and previous logs, check for out of memory kills, failing liveness probes, missing configuration or secrets and image problems, then reproduce and fix.", "What is the difference between a readiness and a liveness probe?"]
+
+- id: cloud
+  name: Cloud
+  order: 152
+  aliases: [aws, azure, gcp, google cloud, cloud, serverless, lambda]
+  questions:
+    basic:
+      - ["Which cloud services would you use to host a simple web application with a database?", ["Names compute and a managed database", "Mentions storage or a load balancer", "Explains why managed services help"], "Run the app on a virtual machine, container service or serverless platform, use a managed database, object storage for files, and a load balancer or CDN. Managed services handle backups, patching and failover.", "How would you keep the database from being reachable from the internet?"]
+    intermediate:
+      - ["When would you choose serverless functions, and when not?", ["Gives benefits such as no servers and scaling to zero", "Mentions cold starts or time limits", "Considers steady heavy load cost"], "Serverless suits spiky, short, event driven work with little operations effort. It is less suited to long running tasks, low latency needs with cold starts, or steady heavy traffic where fixed servers are cheaper.", "How would you handle database connections from many functions?"]
+    advanced:
+      - ["Your cloud bill doubled this month. How would you investigate and reduce it?", ["Breaks the cost down by service and tag", "Finds idle or oversized resources", "Adds budgets and alerts"], "Use the billing breakdown by service and tag, compare with last month, find new traffic, idle or oversized machines, data transfer and storage growth, then right size, autoscale, set lifecycle rules and budget alerts.", "Where do surprise data transfer costs come from?"]
+
+- id: machine-learning
+  name: Machine learning
+  order: 160
+  aliases: [machine learning, deep learning, scikit-learn, sklearn, pytorch, tensorflow, data science, model training]
+  questions:
+    basic:
+      - ["What is overfitting, and how do you notice and reduce it?", ["Explains good training but poor new data results", "Mentions a validation set", "Names remedies such as more data or regularisation"], "The model learns noise in the training data and does worse on new data. A gap between training and validation scores shows it. Use more data, simpler models, regularisation, dropout or early stopping.", "Why keep a separate test set?"]
+      - ["What is the difference between precision and recall?", ["Defines precision correctly", "Defines recall correctly", "Gives a case where one matters more"], "Precision is the share of predicted positives that are right. Recall is the share of actual positives found. For disease screening recall matters most, for spam filtering precision matters so real mail is not lost.", "Why can accuracy be misleading?"]
+    intermediate:
+      - ["How would you handle a dataset where one class is very rare?", ["Chooses suitable metrics", "Mentions resampling or class weights", "Mentions threshold tuning or splitting carefully"], "Use precision, recall or the precision recall curve instead of accuracy, stratify splits, try class weights or resampling only on training data, and tune the decision threshold to the business cost.", "Why must you not oversample before splitting?"]
+    advanced:
+      - ["A model that worked well got worse in production. How would you find out why?", ["Checks for data or concept drift", "Compares production inputs with training data", "Describes monitoring and retraining"], "Check the pipeline for bugs, compare input distributions with training, look for drift in the relation between inputs and outcome, and training serving skew. Add monitoring, retrain on recent data and validate before release.", "What is data leakage?"]
+
+- id: llm-rag
+  name: LLMs and RAG
+  order: 162
+  aliases: [llm, llms, rag, retrieval augmented, large language model, generative ai, genai, prompt engineering, langchain, langgraph, embeddings, vector database]
+  questions:
+    basic:
+      - ["What is retrieval augmented generation, and why use it?", ["Explains retrieving relevant documents and giving them to the model", "Mentions fresher or private knowledge", "Mentions fewer made up answers"], "The system searches a knowledge source for passages relevant to the question and includes them in the prompt. It gives the model private or current facts without retraining and reduces invented answers, which can be checked against sources.", "How is it different from fine tuning?"]
+    intermediate:
+      - ["How would you split documents and retrieve the right pieces for a question?", ["Discusses chunk size and overlap", "Explains embeddings and similarity search", "Mentions hybrid search or reranking"], "Split by structure into chunks with some overlap, embed them into a vector index with metadata, search by similarity, often combined with keyword search, and rerank the top results before building the prompt.", "What goes wrong if chunks are too big or too small?"]
+    advanced:
+      - ["How would you measure whether a RAG system gives good answers?", ["Separates retrieval quality from answer quality", "Uses a test set with expected sources or answers", "Checks groundedness and monitors in use"], "Build a question set with correct sources, measure retrieval hit rate and ranking, then judge answers for correctness and whether claims are supported by the retrieved text, using human checks and tracking failures in production.", "How would you reduce made up answers?"]
