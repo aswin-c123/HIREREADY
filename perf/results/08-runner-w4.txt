@@ -1,0 +1,18 @@
+
+== code runner: 1 at once x 3 each, 0 of them infinite loops
+request                              count    req/s   p50 ms   p95 ms   p99 ms   max ms   429   4xx   5xx   net wrong
+ALL                                      3      1.2    799.2    799.2    799.2    932.8     0     0     0     0     0
+POST submit (correct code)               3      1.2    799.2    799.2    799.2    932.8     0     0     0     0     0
+3 submissions in 2.5 s = 1.20 submissions/s
+
+== code runner: 10 at once x 3 each, 0 of them infinite loops
+request                              count    req/s   p50 ms   p95 ms   p99 ms   max ms   429   4xx   5xx   net wrong
+ALL                                     30      3.2   2601.6   3253.5   3377.9   4007.8     0     0     0     0     0
+POST submit (correct code)              30      3.2   2601.6   3253.5   3377.9   4007.8     0     0     0     0     0
+30 submissions in 9.4 s = 3.20 submissions/s
+
+== code runner: 25 at once x 3 each, 0 of them infinite loops
+request                              count    req/s   p50 ms   p95 ms   p99 ms   max ms   429   4xx   5xx   net wrong
+ALL                                     75      3.4   7056.0   7702.7   7794.7   8483.9     0     0     0     0     0
+POST submit (correct code)              75      3.4   7056.0   7702.7   7794.7   8483.9     0     0     0     0     0
+75 submissions in 22.1 s = 3.39 submissions/s

@@ -1,0 +1,24 @@
+
+== code runner: 1 at once x 3 each, 0 of them infinite loops
+request                              count    req/s   p50 ms   p95 ms   p99 ms   max ms   429   4xx   5xx   net wrong
+ALL                                      3      1.2    827.9    827.9    827.9    831.0     0     0     0     0     0
+POST submit (correct code)               3      1.2    827.9    827.9    827.9    831.0     0     0     0     0     0
+3 submissions in 2.4 s = 1.25 submissions/s
+
+== code runner: 5 at once x 3 each, 0 of them infinite loops
+request                              count    req/s   p50 ms   p95 ms   p99 ms   max ms   429   4xx   5xx   net wrong
+ALL                                     15      2.0   2019.1   2751.7   2751.7   2784.3     0     0     0     0     0
+POST submit (correct code)              15      2.0   2019.1   2751.7   2751.7   2784.3     0     0     0     0     0
+15 submissions in 7.3 s = 2.05 submissions/s
+
+== code runner: 10 at once x 3 each, 0 of them infinite loops
+request                              count    req/s   p50 ms   p95 ms   p99 ms   max ms   429   4xx   5xx   net wrong
+ALL                                     30      2.0   4768.1   5333.6   5424.6   5429.3     0     0     0     0     0
+POST submit (correct code)              30      2.0   4768.1   5333.6   5424.6   5429.3     0     0     0     0     0
+30 submissions in 15.3 s = 1.97 submissions/s
+
+== code runner: 25 at once x 3 each, 0 of them infinite loops
+request                              count    req/s   p50 ms   p95 ms   p99 ms   max ms   429   4xx   5xx   net wrong
+ALL                                     75      2.3  10883.9  11598.5  11734.4  11785.2     0     0     0     0     0
+POST submit (correct code)              75      2.3  10883.9  11598.5  11734.4  11785.2     0     0     0     0     0
+75 submissions in 33.2 s = 2.26 submissions/s

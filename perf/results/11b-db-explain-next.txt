@@ -1,0 +1,32 @@
+Timing is on.
+Time: 2.455 ms
+Time: 3.493 ms
+--- 1 AptNextPracticeQuestion (largest topic)
+                                                                    QUERY PLAN                                                                    
+--------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=4.830..4.832 rows=1 loops=1)
+   Buffers: shared hit=6622
+   ->  Sort (actual time=4.829..4.830 rows=1 loops=1)
+         Sort Key: ((SubPlan 1)) NULLS FIRST, (random())
+         Sort Method: top-N heapsort  Memory: 25kB
+         Buffers: shared hit=6622
+         ->  Bitmap Heap Scan on apt_questions q (actual time=0.194..4.242 rows=2091 loops=1)
+               Recheck Cond: ((topic_id = '730ce5b8-a070-4cd5-a188-18a84409b1a5'::uuid) AND (status = 'active'::text))
+               Heap Blocks: exact=295
+               Buffers: shared hit=6616
+               ->  Bitmap Index Scan on apt_questions_topic_idx (actual time=0.080..0.080 rows=2091 loops=1)
+                     Index Cond: ((topic_id = '730ce5b8-a070-4cd5-a188-18a84409b1a5'::uuid) AND (status = 'active'::text))
+                     Buffers: shared hit=3
+               SubPlan 1
+                 ->  Aggregate (actual time=0.001..0.001 rows=1 loops=2091)
+                       Buffers: shared hit=6318
+                       ->  Index Scan using apt_practice_user_question_idx on apt_practice_answers a (actual time=0.001..0.001 rows=0 loops=2091)
+                             Index Cond: ((user_id = '77a63d60-4fa1-4977-938d-ae1942c3f461'::uuid) AND (question_id = q.id))
+                             Buffers: shared hit=6318
+ Planning:
+   Buffers: shared hit=139
+ Planning Time: 0.944 ms
+ Execution Time: 5.024 ms
+(23 rows)
+
+Time: 7.895 ms

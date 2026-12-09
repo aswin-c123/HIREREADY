@@ -1,0 +1,266 @@
+[
+ {
+  "profile": "local (no throttle)",
+  "page": "landing",
+  "url": "/",
+  "final": "/",
+  "cold": {
+   "ttfb": 12.900000000372529,
+   "fcp": 108,
+   "lcp": 108,
+   "load": 100.10000000009313,
+   "cls": 0,
+   "requests": 15,
+   "kb": 210,
+   "jsKb": 139
+  },
+  "warm": {
+   "fcp": 88,
+   "lcp": 88,
+   "load": 89,
+   "kb": 3
+  }
+ },
+ {
+  "profile": "local (no throttle)",
+  "page": "dashboard",
+  "url": "/dashboard",
+  "final": "/dashboard",
+  "cold": {
+   "ttfb": 13,
+   "fcp": 88,
+   "lcp": 216,
+   "load": 86.89999999990687,
+   "cls": 0.0037256944444444442,
+   "requests": 40,
+   "kb": 240,
+   "jsKb": 147
+  },
+  "warm": {
+   "fcp": 68,
+   "lcp": 204,
+   "load": 72.79999999981374,
+   "kb": 26
+  }
+ },
+ {
+  "profile": "local (no throttle)",
+  "page": "dsa roadmap",
+  "url": "/dsa",
+  "final": "/dsa",
+  "cold": {
+   "ttfb": 16.399999999906868,
+   "fcp": 120,
+   "lcp": 224,
+   "load": 101.29999999981374,
+   "cls": 0.0016958333333333335,
+   "requests": 29,
+   "kb": 226,
+   "jsKb": 145
+  },
+  "warm": {
+   "fcp": 108,
+   "lcp": 248,
+   "load": 106.70000000018626,
+   "kb": 13
+  }
+ },
+ {
+  "profile": "local (no throttle)",
+  "page": "workspace (Monaco)",
+  "url": "/problems/signal-delay",
+  "final": "/problems/signal-delay",
+  "cold": {
+   "ttfb": 11.399999999906868,
+   "fcp": 80,
+   "lcp": 156,
+   "load": 92.29999999981374,
+   "cls": 0,
+   "requests": 32,
+   "kb": 1102,
+   "jsKb": 943
+  },
+  "warm": {
+   "fcp": 44,
+   "lcp": 144,
+   "load": 67.60000000009313,
+   "kb": 6
+  }
+ },
+ {
+  "profile": "local (no throttle)",
+  "page": "aptitude practice",
+  "url": "/aptitude/practice/percentages",
+  "final": "/aptitude/practice/percentages",
+  "cold": {
+   "ttfb": 14,
+   "fcp": 56,
+   "lcp": 152,
+   "load": 86.20000000018626,
+   "cls": 0.0006509162808641976,
+   "requests": 27,
+   "kb": 224,
+   "jsKb": 144
+  },
+  "warm": {
+   "fcp": 68,
+   "lcp": 144,
+   "load": 72.8000000002794,
+   "kb": 11
+  }
+ },
+ {
+  "profile": "local (no throttle)",
+  "page": "core cs practice",
+  "url": "/core-cs/practice/os-overview",
+  "final": "/core-cs/practice/os-overview",
+  "cold": {
+   "ttfb": 13.299999999813735,
+   "fcp": 80,
+   "lcp": 144,
+   "load": 82.79999999981374,
+   "cls": 0,
+   "requests": 27,
+   "kb": 224,
+   "jsKb": 144
+  },
+  "warm": {
+   "fcp": 116,
+   "lcp": 184,
+   "load": 101.70000000018626,
+   "kb": 12
+  }
+ },
+ {
+  "profile": "fast 4G (9 Mbit/s down, 170 ms RTT)",
+  "page": "landing",
+  "url": "/",
+  "final": "/",
+  "cold": {
+   "ttfb": 171.3000000002794,
+   "fcp": 496,
+   "lcp": 496,
+   "load": 745.1000000000931,
+   "cls": 0,
+   "requests": 15,
+   "kb": 210,
+   "jsKb": 139
+  },
+  "warm": {
+   "fcp": 236,
+   "lcp": 236,
+   "load": 260.20000000018626,
+   "kb": 3
+  }
+ },
+ {
+  "profile": "fast 4G (9 Mbit/s down, 170 ms RTT)",
+  "page": "dashboard",
+  "url": "/dashboard",
+  "final": "/dashboard",
+  "cold": {
+   "ttfb": 170.79999999981374,
+   "fcp": 468,
+   "lcp": 1220,
+   "load": 755.3999999999069,
+   "cls": 0.0037256944444444442,
+   "requests": 41,
+   "kb": 240,
+   "jsKb": 147
+  },
+  "warm": {
+   "fcp": 284,
+   "lcp": 720,
+   "load": 267.39999999990687,
+   "kb": 26
+  }
+ },
+ {
+  "profile": "fast 4G (9 Mbit/s down, 170 ms RTT)",
+  "page": "dsa roadmap",
+  "url": "/dsa",
+  "final": "/dsa",
+  "cold": {
+   "ttfb": 170.79999999981374,
+   "fcp": 492,
+   "lcp": 1236,
+   "load": 769.3999999999069,
+   "cls": 0.0016958333333333335,
+   "requests": 29,
+   "kb": 226,
+   "jsKb": 145
+  },
+  "warm": {
+   "fcp": 220,
+   "lcp": 684,
+   "load": 254.09999999962747,
+   "kb": 13
+  }
+ },
+ {
+  "profile": "fast 4G (9 Mbit/s down, 170 ms RTT)",
+  "page": "workspace (Monaco)",
+  "url": "/problems/signal-delay",
+  "final": "/problems/signal-delay",
+  "cold": {
+   "ttfb": 170.8000000002794,
+   "fcp": 464,
+   "lcp": 1252,
+   "load": 787.8000000002794,
+   "cls": 0.16288102066186555,
+   "requests": 32,
+   "kb": 1102,
+   "jsKb": 943
+  },
+  "warm": {
+   "fcp": 232,
+   "lcp": 688,
+   "load": 234.60000000009313,
+   "kb": 6
+  }
+ },
+ {
+  "profile": "fast 4G (9 Mbit/s down, 170 ms RTT)",
+  "page": "aptitude practice",
+  "url": "/aptitude/practice/percentages",
+  "final": "/aptitude/practice/percentages",
+  "cold": {
+   "ttfb": 170.79999999981374,
+   "fcp": 476,
+   "lcp": 1188,
+   "load": 746.3999999999069,
+   "cls": 0,
+   "requests": 27,
+   "kb": 224,
+   "jsKb": 144
+  },
+  "warm": {
+   "fcp": 264,
+   "lcp": 700,
+   "load": 253.89999999990687,
+   "kb": 11
+  }
+ },
+ {
+  "profile": "fast 4G (9 Mbit/s down, 170 ms RTT)",
+  "page": "core cs practice",
+  "url": "/core-cs/practice/os-overview",
+  "final": "/core-cs/practice/os-overview",
+  "cold": {
+   "ttfb": 171,
+   "fcp": 476,
+   "lcp": 1208,
+   "load": 749.2999999998137,
+   "cls": 0,
+   "requests": 27,
+   "kb": 224,
+   "jsKb": 144
+  },
+  "warm": {
+   "fcp": 224,
+   "lcp": 676,
+   "load": 245,
+   "kb": 12
+  }
+ }
+]

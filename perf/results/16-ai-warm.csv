@@ -1,0 +1,14 @@
+step,a,b,c,d
+plan,15,52.82,ready,
+turn,1,3.03,3.03,follow_up
+turn,2,2.38,2.39,follow_up
+turn,3,0.02,0.03,question
+turn,4,7.32,7.33,follow_up
+turn,5,7.42,7.43,follow_up
+turn,6,0.03,0.04,question
+report,15,103.55,,
+plan,20,71.11,ready,
+turn,1,3.48,3.49,follow_up
+turn,2,6.45,6.46,follow_up
+turn,3,0.02,0.04,question
+report,20,60.92,,

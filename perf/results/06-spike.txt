@@ -1,0 +1,11 @@
+
+== spike: 200 users start an exam in the same instant
+request                              count    req/s   p50 ms   p95 ms   p99 ms   max ms   429   4xx   5xx   net wrong
+ALL                                   2600    893.5    102.4   1093.3   1114.7   1122.6     0     0     0     0     0
+spike: GET /dashboard                  200     68.7   1097.6   1116.3   1119.8   1122.6     0     0     0     0     0
+spike: GET exam                        200     68.7    127.9    233.1    284.3    288.1     0     0     0     0     0
+spike: GET result                      200     68.7    142.4    366.2    369.3    373.7     0     0     0     0     0
+spike: POST start exam                 200     68.7    321.7    340.1    343.7    347.7     0     0     0     0     0
+spike: POST submit                     200     68.7    413.4    421.6    442.7    443.8     0     0     0     0     0
+spike: PUT answer                     1600    549.9     89.9    120.2    179.8    222.3     0     0     0     0     0
+whole flow per user (dashboard, start, 8 answers, submit, result): p50 2890 ms, p95 2908 ms, max 2909 ms; all done in 2.9 s

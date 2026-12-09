@@ -1,0 +1,46 @@
+
+== mix: 1000 users, think 2s, 40s measured
+request                              count    req/s   p50 ms   p95 ms   p99 ms   max ms   429   4xx   5xx   net wrong
+ALL                                  20511    512.8     13.6    170.4    860.9   1387.3     0     0     0     0     0
+GET /aptitude (overview)              1197     29.9     18.9    210.0    258.9    293.4     0     0     0     0     0
+GET /aptitude next question           3609     90.2      7.7     86.7    114.0    134.1     0     0     0     0     0
+GET /aptitude/exams                    746     18.6      3.3    110.7    145.8    172.0     0     0     0     0     0
+GET /core-cs (overview)                755     18.9     11.7    212.9    257.9    272.5     0     0     0     0     0
+GET /core-cs next question            2114     52.9      2.7     81.8    109.3    123.2     0     0     0     0     0
+GET /dashboard                        2914     72.8     63.5   1168.0   1349.9   1387.3     0     0     0     0     0
+GET /dsa/roadmap                      1412     35.3      2.9     78.3    107.5    119.4     0     0     0     0     0
+GET /problems/:slug                   1759     44.0      4.8    159.0    199.5    228.8     0     0     0     0     0
+POST /aptitude answer                 3803     95.1     16.6    221.8    267.3    303.9     0     0     0     0     0
+POST /core-cs answer                  2202     55.0     16.5    212.9    261.8    301.2     0     0     0     0     0
+
+== mix: 1000 users, think 1s, 40s measured
+request                              count    req/s   p50 ms   p95 ms   p99 ms   max ms   429   4xx   5xx   net wrong
+ALL                                  24423    610.6    260.9   1983.3   2244.7   2403.8     0     0     0     0     0
+GET /aptitude (overview)              1383     34.6    338.8    463.3    504.8    531.9     0     0     0     0     0
+GET /aptitude next question           4259    106.5    134.5    183.9    213.5    242.4     0     0     0     0     0
+GET /aptitude/exams                    869     21.7    194.1    265.2    305.4    336.3     0     0     0     0     0
+GET /core-cs (overview)                872     21.8    334.0    445.9    483.5    520.9     0     0     0     0     0
+GET /core-cs next question            2478     62.0    131.2    181.0    208.8    232.5     0     0     0     0     0
+GET /dashboard                        3601     90.0   1843.3   2261.6   2354.2   2403.8     0     0     0     0     0
+GET /dsa/roadmap                      1791     44.8    131.7    178.7    211.8    231.4     0     0     0     0     0
+GET /problems/:slug                   2060     51.5    261.3    358.7    400.0    430.8     0     0     0     0     0
+POST /aptitude answer                 4490    112.2    334.0    454.9    497.3    532.3     0     0     0     0     0
+POST /core-cs answer                  2620     65.5    336.7    456.7    505.5    527.6     0     0     0     0     0
+
+STOP: 1000 users broke the limit (p95 > 1000 ms or errors > 1%)
+
+== mix: 1000 users, think 500ms, 40s measured
+request                              count    req/s   p50 ms   p95 ms   p99 ms   max ms   429   4xx   5xx   net wrong
+ALL                                  24970    624.2    485.5   3278.4   3638.9   3752.6     0     0     0     0     0
+GET /aptitude (overview)              1407     35.2    581.8    695.5    747.4    775.0     0     0     0     0     0
+GET /aptitude next question           4421    110.5    230.5    281.0    328.3    364.1     0     0     0     0     0
+GET /aptitude/exams                    858     21.4    336.9    411.7    469.2    492.2     0     0     0     0     0
+GET /core-cs (overview)                848     21.2    569.2    688.8    742.0    762.8     0     0     0     0     0
+GET /core-cs next question            2574     64.3    224.8    275.0    325.0    352.6     0     0     0     0     0
+GET /dashboard                        3695     92.4   3152.0   3662.9   3722.2   3752.6     0     0     0     0     0
+GET /dsa/roadmap                      1701     42.5    223.6    274.8    328.8    351.1     0     0     0     0     0
+GET /problems/:slug                   2079     52.0    450.9    551.3    605.7    624.8     0     0     0     0     0
+POST /aptitude answer                 4677    116.9    571.0    698.4    751.3    775.8     0     0     0     0     0
+POST /core-cs answer                  2710     67.8    570.0    696.9    749.1    773.9     0     0     0     0     0
+
+STOP: 1000 users broke the limit (p95 > 1000 ms or errors > 1%)

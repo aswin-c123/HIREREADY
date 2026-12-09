@@ -1,0 +1,164 @@
+Timing is on.
+--- sizes
+       relname        | n_live_tup 
+----------------------+------------
+ apt_practice_answers |     209732
+ apt_questions        |       8054
+ daily_activity       |      60000
+ submissions          |      30376
+ users                |       1001
+(5 rows)
+
+Time: 8.580 ms
+Time: 1.655 ms
+Time: 3.428 ms
+--- 1 AptNextPracticeQuestion
+ERROR:  trailing junk after numeric literal at or near "0a3b1a6b"
+LINE 1: ...ifficulty FROM apt_questions q WHERE q.topic_id = 0a3b1a6b-e...
+                                                             ^
+Time: 0.252 ms
+--- 2 AptPickExamQuestions
+                                                    QUERY PLAN                                                     
+-------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=4.396..4.400 rows=25 loops=1)
+   Buffers: shared hit=1126
+   ->  Sort (actual time=4.395..4.397 rows=25 loops=1)
+         Sort Key: (random())
+         Sort Method: top-N heapsort  Memory: 27kB
+         Buffers: shared hit=1126
+         ->  Nested Loop (actual time=0.221..3.698 rows=7004 loops=1)
+               Buffers: shared hit=1123
+               ->  Nested Loop (actual time=0.026..0.048 rows=6 loops=1)
+                     Join Filter: (s.id = t.subject_id)
+                     Rows Removed by Join Filter: 18
+                     Buffers: shared hit=3
+                     ->  Seq Scan on apt_topics t (actual time=0.007..0.015 rows=24 loops=1)
+                           Buffers: shared hit=2
+                     ->  Materialize (actual time=0.001..0.001 rows=1 loops=24)
+                           Buffers: shared hit=1
+                           ->  Seq Scan on apt_subjects s (actual time=0.006..0.008 rows=1 loops=1)
+                                 Filter: (is_live AND (module = 'aptitude'::text))
+                                 Rows Removed by Filter: 7
+                                 Buffers: shared hit=1
+               ->  Bitmap Heap Scan on apt_questions q (actual time=0.090..0.495 rows=1167 loops=6)
+                     Recheck Cond: ((topic_id = t.id) AND (status = 'active'::text))
+                     Heap Blocks: exact=1106
+                     Buffers: shared hit=1120
+                     ->  Bitmap Index Scan on apt_questions_topic_idx (actual time=0.069..0.069 rows=1167 loops=6)
+                           Index Cond: ((topic_id = t.id) AND (status = 'active'::text))
+                           Buffers: shared hit=14
+ Planning:
+   Buffers: shared hit=146
+ Planning Time: 1.281 ms
+ Execution Time: 4.516 ms
+(31 rows)
+
+Time: 7.828 ms
+--- 3 AptRecentAccuracy
+                                                                QUERY PLAN                                                                 
+-------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate (actual time=2.145..2.147 rows=1 loops=1)
+   Buffers: shared hit=988
+   ->  Limit (actual time=2.128..2.139 rows=100 loops=1)
+         Buffers: shared hit=988
+         ->  Sort (actual time=2.127..2.132 rows=100 loops=1)
+               Sort Key: a.created_at DESC
+               Sort Method: top-N heapsort  Memory: 31kB
+               Buffers: shared hit=988
+               ->  Hash Join (actual time=1.982..2.016 rows=215 loops=1)
+                     Hash Cond: (t.id = q.topic_id)
+                     Buffers: shared hit=985
+                     ->  Nested Loop (actual time=0.018..0.036 rows=6 loops=1)
+                           Join Filter: (s.id = t.subject_id)
+                           Rows Removed by Join Filter: 54
+                           Buffers: shared hit=3
+                           ->  Seq Scan on apt_topics t (actual time=0.011..0.015 rows=24 loops=1)
+                                 Buffers: shared hit=2
+                           ->  Materialize (actual time=0.000..0.001 rows=2 loops=24)
+                                 Buffers: shared hit=1
+                                 ->  Seq Scan on apt_subjects s (actual time=0.003..0.006 rows=3 loops=1)
+                                       Filter: (module = 'aptitude'::text)
+                                       Rows Removed by Filter: 5
+                                       Buffers: shared hit=1
+                     ->  Hash (actual time=1.936..1.937 rows=247 loops=1)
+                           Buckets: 1024  Batches: 1  Memory Usage: 24kB
+                           Buffers: shared hit=982
+                           ->  Nested Loop (actual time=0.205..1.869 rows=247 loops=1)
+                                 Buffers: shared hit=982
+                                 ->  Bitmap Heap Scan on apt_practice_answers a (actual time=0.185..1.297 rows=247 loops=1)
+                                       Recheck Cond: (user_id = '77a63d60-4fa1-4977-938d-ae1942c3f461'::uuid)
+                                       Heap Blocks: exact=236
+                                       Buffers: shared hit=241
+                                       ->  Bitmap Index Scan on apt_practice_user_question_idx (actual time=0.156..0.156 rows=247 loops=1)
+                                             Index Cond: (user_id = '77a63d60-4fa1-4977-938d-ae1942c3f461'::uuid)
+                                             Buffers: shared hit=5
+                                 ->  Index Scan using apt_questions_pkey on apt_questions q (actual time=0.002..0.002 rows=1 loops=247)
+                                       Index Cond: (id = a.question_id)
+                                       Buffers: shared hit=741
+ Planning:
+   Buffers: shared hit=119 dirtied=1
+ Planning Time: 1.475 ms
+ Execution Time: 2.267 ms
+(42 rows)
+
+Time: 5.706 ms
+--- 4 AptAccuracyAsOf
+                                                                             QUERY PLAN                                                                             
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate (actual time=0.775..0.777 rows=1 loops=1)
+   Buffers: shared hit=761
+   ->  Limit (actual time=0.760..0.769 rows=100 loops=1)
+         Buffers: shared hit=761
+         ->  Sort (actual time=0.759..0.763 rows=100 loops=1)
+               Sort Key: a.created_at DESC
+               Sort Method: quicksort  Memory: 31kB
+               Buffers: shared hit=761
+               ->  Hash Join (actual time=0.703..0.727 rows=172 loops=1)
+                     Hash Cond: (t.id = q.topic_id)
+                     Buffers: shared hit=761
+                     ->  Nested Loop (actual time=0.020..0.032 rows=6 loops=1)
+                           Join Filter: (s.id = t.subject_id)
+                           Rows Removed by Join Filter: 54
+                           Buffers: shared hit=3
+                           ->  Seq Scan on apt_topics t (actual time=0.008..0.011 rows=24 loops=1)
+                                 Buffers: shared hit=2
+                           ->  Materialize (actual time=0.000..0.001 rows=2 loops=24)
+                                 Buffers: shared hit=1
+                                 ->  Seq Scan on apt_subjects s (actual time=0.004..0.006 rows=3 loops=1)
+                                       Filter: (module = 'aptitude'::text)
+                                       Rows Removed by Filter: 5
+                                       Buffers: shared hit=1
+                     ->  Hash (actual time=0.657..0.657 rows=189 loops=1)
+                           Buckets: 1024  Batches: 1  Memory Usage: 20kB
+                           Buffers: shared hit=758
+                           ->  Nested Loop (actual time=0.094..0.610 rows=189 loops=1)
+                                 Buffers: shared hit=758
+                                 ->  Bitmap Heap Scan on apt_practice_answers a (actual time=0.075..0.234 rows=189 loops=1)
+                                       Recheck Cond: ((user_id = '77a63d60-4fa1-4977-938d-ae1942c3f461'::uuid) AND (created_at < (now() - '3 days'::interval)))
+                                       Heap Blocks: exact=187
+                                       Buffers: shared hit=191
+                                       ->  Bitmap Index Scan on apt_practice_user_recent_idx (actual time=0.052..0.052 rows=189 loops=1)
+                                             Index Cond: ((user_id = '77a63d60-4fa1-4977-938d-ae1942c3f461'::uuid) AND (created_at < (now() - '3 days'::interval)))
+                                             Buffers: shared hit=4
+                                 ->  Index Scan using apt_questions_pkey on apt_questions q (actual time=0.002..0.002 rows=1 loops=189)
+                                       Index Cond: (id = a.question_id)
+                                       Buffers: shared hit=567
+ Planning:
+   Buffers: shared hit=17
+ Planning Time: 0.675 ms
+ Execution Time: 0.899 ms
+(42 rows)
+
+Time: 2.217 ms
+--- indexes on apt_practice_answers / apt_questions
+           indexname            |                                                    indexdef                                                     
+--------------------------------+-----------------------------------------------------------------------------------------------------------------
+ apt_practice_answers_pkey      | CREATE UNIQUE INDEX apt_practice_answers_pkey ON public.apt_practice_answers USING btree (id)
+ apt_practice_user_question_idx | CREATE INDEX apt_practice_user_question_idx ON public.apt_practice_answers USING btree (user_id, question_id)
+ apt_practice_user_recent_idx   | CREATE INDEX apt_practice_user_recent_idx ON public.apt_practice_answers USING btree (user_id, created_at DESC)
+ apt_questions_key_key          | CREATE UNIQUE INDEX apt_questions_key_key ON public.apt_questions USING btree (key)
+ apt_questions_pkey             | CREATE UNIQUE INDEX apt_questions_pkey ON public.apt_questions USING btree (id)
+ apt_questions_topic_idx        | CREATE INDEX apt_questions_topic_idx ON public.apt_questions USING btree (topic_id, status)
+(6 rows)
+
+Time: 3.756 ms

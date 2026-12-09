@@ -1,0 +1,6 @@
+before round 1 | dash p50 1085.2 p95 1103.6 max 1119.4 | answer p50 88.5 p95 90.9 max 0 | flow p50 2633 p95 2654 total 2.7 s
+after round 1 | dash p50 723.2 p95 733.2 max 745.1 | answer p50 210.4 p95 225.7 max 0 | flow p50 2556 p95 2578 total 2.6 s
+before round 2 | dash p50 1105.2 p95 1114.5 max 1133.2 | answer p50 87.6 p95 89.5 max 0 | flow p50 2643 p95 2666 total 2.7 s
+after round 2 | dash p50 729.4 p95 741.4 max 746.0 | answer p50 91.9 p95 98.7 max 0 | flow p50 2198 p95 2218 total 2.2 s
+before round 3 | dash p50 1123.0 p95 1136.8 max 1148.8 | answer p50 88.6 p95 91.0 max 0 | flow p50 2704 p95 2725 total 2.7 s
+after round 3 | dash p50 685.8 p95 695.0 max 700.3 | answer p50 93.1 p95 95.2 max 0 | flow p50 2156 p95 2177 total 2.2 s

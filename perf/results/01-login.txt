@@ -1,0 +1,25 @@
+
+== login: 1 at once, 100 logins
+request                              count    req/s   p50 ms   p95 ms   p99 ms   max ms   429   4xx   5xx   net wrong
+ALL                                    100     31.7     27.9     55.6     64.5     67.4     0     0     0     0     0
+POST /auth/login                       100     31.7     27.9     55.6     64.5     67.4     0     0     0     0     0
+
+== login: 5 at once, 100 logins
+request                              count    req/s   p50 ms   p95 ms   p99 ms   max ms   429   4xx   5xx   net wrong
+ALL                                    100     87.9     55.5     64.3     71.8    117.1     0     0     0     0     0
+POST /auth/login                       100     87.9     55.5     64.3     71.8    117.1     0     0     0     0     0
+
+== login: 20 at once, 100 logins
+request                              count    req/s   p50 ms   p95 ms   p99 ms   max ms   429   4xx   5xx   net wrong
+ALL                                    100     96.7    169.6    336.1    416.6    618.7     0     0     0     0     0
+POST /auth/login                       100     96.7    169.6    336.1    416.6    618.7     0     0     0     0     0
+
+== login: 50 at once, 200 logins
+request                              count    req/s   p50 ms   p95 ms   p99 ms   max ms   429   4xx   5xx   net wrong
+ALL                                    200    109.9    359.9    827.9   1087.2   1336.1     0     0     0     0     0
+POST /auth/login                       200    109.9    359.9    827.9   1087.2   1336.1     0     0     0     0     0
+
+== login: 100 at once, 400 logins
+request                              count    req/s   p50 ms   p95 ms   p99 ms   max ms   429   4xx   5xx   net wrong
+ALL                                    400     94.9    968.4   1396.4   1635.2   1826.9     0     0     0     0     0
+POST /auth/login                       400     94.9    968.4   1396.4   1635.2   1826.9     0     0     0     0     0

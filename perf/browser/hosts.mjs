@@ -1,0 +1,15 @@
+import { createRequire } from "node:module";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+const here = path.dirname(fileURLToPath(import.meta.url));
+const require = createRequire(path.join(here, "../../apps/web/package.json"));
+const { chromium } = require("@playwright/test");
+const w = JSON.parse(fs.readFileSync(path.join(here, "../results/world.json"), "utf8"));
+const b = await chromium.launch(); const ctx = await b.newContext(); const p = await ctx.newPage();
+await p.goto("http://127.0.0.1:3100/signin"); await p.getByLabel("Email").fill("perfuser0007@perf.test"); await p.getByLabel("Password").fill("PerfTest-12345");
+await p.getByRole("button", { name: "Sign in" }).click(); await p.waitForURL(/dashboard/);
+const q = await ctx.newPage(); const hosts = {};
+q.on("response", async (r) => { const u = new URL(r.url()); const len = Number((await r.allHeaders())["content-length"] || 0); hosts[u.host] = (hosts[u.host] || 0) + len; });
+await q.goto(`http://127.0.0.1:3100/problems/${w.problems[3].slug}`, { waitUntil: "networkidle" }); await q.waitForTimeout(1500);
+console.log(hosts); await b.close();

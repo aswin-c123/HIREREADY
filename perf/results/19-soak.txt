@@ -1,0 +1,58 @@
+
+== interval 21:33:02 of stage 200 users
+request                              count    req/s   p50 ms   p95 ms   p99 ms   max ms   429   4xx   5xx   net wrong
+ALL                                  13723     45.7      8.8     42.8     83.3    650.3     0     0     0     0     0
+
+== interval 21:38:02 of stage 200 users
+request                              count    req/s   p50 ms   p95 ms   p99 ms   max ms   429   4xx   5xx   net wrong
+ALL                                  14704     49.0      7.3     31.4     51.5    615.0     0     0     0     0     0
+
+== interval 21:43:02 of stage 200 users
+request                              count    req/s   p50 ms   p95 ms   p99 ms   max ms   429   4xx   5xx   net wrong
+ALL                                  14701     49.0      6.7     28.3     34.5     61.3     0     0     0     0     0
+
+== interval 21:48:02 of stage 200 users
+request                              count    req/s   p50 ms   p95 ms   p99 ms   max ms   429   4xx   5xx   net wrong
+ALL                                  14679     48.9      6.0     27.7     31.3     68.1     0     0     0     0     0
+
+== interval 21:53:02 of stage 200 users
+request                              count    req/s   p50 ms   p95 ms   p99 ms   max ms   429   4xx   5xx   net wrong
+ALL                                  14645     48.8      5.9     27.1     33.7    676.9     0     0     0     0     0
+
+== interval 21:58:02 of stage 200 users
+request                              count    req/s   p50 ms   p95 ms   p99 ms   max ms   429   4xx   5xx   net wrong
+ALL                                  14742     49.1      5.8     25.7     30.0     62.4     0     0     0     0     0
+
+== interval 22:03:02 of stage 200 users
+request                              count    req/s   p50 ms   p95 ms   p99 ms   max ms   429   4xx   5xx   net wrong
+ALL                                  14771     49.2      5.6     24.9     29.2    152.8     0     0     0     0     0
+
+== interval 22:08:02 of stage 200 users
+request                              count    req/s   p50 ms   p95 ms   p99 ms   max ms   429   4xx   5xx   net wrong
+ALL                                  14722     49.1      6.0     28.2     36.0    284.7     0     0     0     0     0
+
+== interval 22:13:02 of stage 200 users
+request                              count    req/s   p50 ms   p95 ms   p99 ms   max ms   429   4xx   5xx   net wrong
+ALL                                  14704     49.0      5.6     25.1     28.8     39.8     0     0     0     0     0
+
+== interval 22:18:02 of stage 200 users
+request                              count    req/s   p50 ms   p95 ms   p99 ms   max ms   429   4xx   5xx   net wrong
+ALL                                  14683     48.9      5.7     26.4     34.1    570.2     0     0     0     0     0
+
+== interval 22:23:02 of stage 200 users
+request                              count    req/s   p50 ms   p95 ms   p99 ms   max ms   429   4xx   5xx   net wrong
+ALL                                  14678     48.9      5.6     26.0     30.9     50.9     0     0     0     0     0
+
+== mix: 200 users, think 5s, 59m40s measured
+request                              count    req/s   p50 ms   p95 ms   p99 ms   max ms   429   4xx   5xx   net wrong
+ALL                                 175454     49.0      6.0     27.8     38.1    676.9     0     0     0     0     0
+GET /aptitude (overview)             10113      2.8      7.3     11.9     18.0    169.8     0     0     0     0     0
+GET /aptitude next question          31033      8.7      3.6      6.0      7.8     95.9     0     0     0     0     0
+GET /aptitude/exams                   6260      1.7      2.2      3.0      3.9     15.0     0     0     0     0     0
+GET /core-cs (overview)               6325      1.8      5.9      8.3     12.0    104.2     0     0     0     0     0
+GET /core-cs next question           18894      5.3      1.8      2.7      3.4    148.7     0     0     0     0     0
+GET /dashboard                       25096      7.0     26.3     39.0     58.2    540.5     0     0     0     0     0
+GET /dsa/roadmap                     12635      3.5      1.8      2.7      3.6    135.3     0     0     0     0     0
+GET /problems/:slug                  15142      4.2      2.9      3.9      5.2     63.1     0     0     0     0     0
+POST /aptitude answer                31052      8.7     10.1     19.0     30.2    676.9     0     0     0     0     0
+POST /core-cs answer                 18904      5.3     10.1     19.1     28.9    594.5     0     0     0     0     0

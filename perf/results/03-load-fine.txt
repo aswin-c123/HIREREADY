@@ -1,0 +1,56 @@
+
+== mix: 150 users, think 5s, 50s measured
+request                              count    req/s   p50 ms   p95 ms   p99 ms   max ms   429   4xx   5xx   net wrong
+ALL                                   1827     36.5     12.7     61.1    895.8   2249.4     0     0     0     0     0
+GET /aptitude (overview)               110      2.2     12.9     22.7    403.0    673.3     0     0     0     0     0
+GET /aptitude next question            294      5.9      5.0     10.9    746.7   1166.5     0     0     0     0     0
+GET /aptitude/exams                     60      1.2      2.8      4.0    295.1    828.0     0     0     0     0     0
+GET /core-cs (overview)                 65      1.3      8.4     12.4     14.5    314.3     0     0     0     0     0
+GET /core-cs next question             199      4.0      2.4      3.7    513.8   1090.2     0     0     0     0     0
+GET /dashboard                         294      5.9     44.7     68.1    601.4   1299.1     0     0     0     0     0
+GET /dsa/roadmap                       132      2.6      2.5      4.0    145.7   1182.8     0     0     0     0     0
+GET /problems/:slug                    150      3.0      4.0     32.1    385.6    651.1     0     0     0     0     0
+POST /aptitude answer                  316      6.3     20.1     46.0   1595.7   2018.4     0     0     0     0     0
+POST /core-cs answer                   207      4.1     19.0     68.6   1440.6   2249.4     0     0     0     0     0
+
+== mix: 200 users, think 5s, 50s measured
+request                              count    req/s   p50 ms   p95 ms   p99 ms   max ms   429   4xx   5xx   net wrong
+ALL                                   2465     49.3      8.4     42.9     62.3    285.4     0     0     0     0     0
+GET /aptitude (overview)               139      2.8     11.4     17.6     25.2     27.1     0     0     0     0     0
+GET /aptitude next question            436      8.7      4.3      8.2     10.2     13.9     0     0     0     0     0
+GET /aptitude/exams                     98      2.0      2.5      3.8      4.7      4.8     0     0     0     0     0
+GET /core-cs (overview)                 89      1.8      7.7     11.3     12.4     12.9     0     0     0     0     0
+GET /core-cs next question             246      4.9      2.2      3.3      4.9     12.7     0     0     0     0     0
+GET /dashboard                         331      6.6     38.7     59.1     80.5     92.8     0     0     0     0     0
+GET /dsa/roadmap                       188      3.8      2.1      3.4      4.0      5.4     0     0     0     0     0
+GET /problems/:slug                    225      4.5      3.4      5.2      6.9     15.5     0     0     0     0     0
+POST /aptitude answer                  453      9.1     18.5     35.9     86.2    285.4     0     0     0     0     0
+POST /core-cs answer                   260      5.2     18.9     36.6     78.2    264.3     0     0     0     0     0
+
+== mix: 250 users, think 5s, 50s measured
+request                              count    req/s   p50 ms   p95 ms   p99 ms   max ms   429   4xx   5xx   net wrong
+ALL                                   3075     61.5     10.6     54.6    495.3   1246.4     0     0     0     0     0
+GET /aptitude (overview)               166      3.3     11.8     17.2     22.2     45.4     0     0     0     0     0
+GET /aptitude next question            542     10.8      4.4      9.2    136.8    406.4     0     0     0     0     0
+GET /aptitude/exams                    102      2.0      2.6      4.0    360.2    466.9     0     0     0     0     0
+GET /core-cs (overview)                109      2.2      7.6     10.4     12.4     15.8     0     0     0     0     0
+GET /core-cs next question             356      7.1      2.2      3.2    159.0    363.1     0     0     0     0     0
+GET /dashboard                         424      8.5     40.3     56.8    315.8    768.7     0     0     0     0     0
+GET /dsa/roadmap                       196      3.9      2.1      3.6      5.9     99.1     0     0     0     0     0
+GET /problems/:slug                    247      4.9      3.6      5.5     14.7    351.1     0     0     0     0     0
+POST /aptitude answer                  569     11.4     20.1    271.1    697.2   1197.4     0     0     0     0     0
+POST /core-cs answer                   364      7.3     20.2    352.2   1054.3   1246.4     0     0     0     0     0
+
+== mix: 300 users, think 5s, 50s measured
+request                              count    req/s   p50 ms   p95 ms   p99 ms   max ms   429   4xx   5xx   net wrong
+ALL                                   3103     62.1     40.5   3108.2  11639.7  12526.8     0     0     0     0     0
+GET /aptitude (overview)               163      3.3     13.5   2336.3   2923.9   2934.1     0     0     0     0     0
+GET /aptitude next question            538     10.8      6.5   1029.2   1342.3   1557.2     0     0     0     0     0
+GET /aptitude/exams                    121      2.4      3.0   1471.8   1805.0   1844.5     0     0     0     0     0
+GET /core-cs (overview)                105      2.1      8.5   2210.0   2965.6   3035.9     0     0     0     0     0
+GET /core-cs next question             312      6.2      2.7   1060.7   1302.4   1406.2     0     0     0     0     0
+GET /dashboard                         471      9.4     45.0  11740.5  12416.2  12526.8     0     0     0     0     0
+GET /dsa/roadmap                       217      4.3      2.7   1026.9   1231.3   1521.1     0     0     0     0     0
+GET /problems/:slug                    276      5.5      4.2   2221.8   2370.0   2503.0     0     0     0     0     0
+POST /aptitude answer                  562     11.2     67.4   3155.6   3429.8   3705.4     0     0     0     0     0
+POST /core-cs answer                   338      6.8     61.4   3227.0   3518.8   3645.5     0     0     0     0     0

@@ -1,0 +1,14 @@
+
+== mix: 600 users, think 5s, 55s measured
+request                              count    req/s   p50 ms   p95 ms   p99 ms   max ms   429   4xx   5xx   net wrong
+ALL                                   8071    146.7      5.0     17.6     20.0     38.4     0     0     0     0     0
+GET /aptitude (overview)               455      8.3      6.2      8.0      9.3     38.4     0     0     0     0     0
+GET /aptitude next question           1416     25.7      3.5      5.7      6.7     15.0     0     0     0     0     0
+GET /aptitude/exams                    306      5.6      2.0      2.6      2.8      3.8     0     0     0     0     0
+GET /core-cs (overview)                273      5.0      5.3      6.3      6.9      7.9     0     0     0     0     0
+GET /core-cs next question             843     15.3      1.6      2.3      2.7      3.3     0     0     0     0     0
+GET /dashboard                        1157     21.0     17.0     20.4     23.7     38.1     0     0     0     0     0
+GET /dsa/roadmap                       572     10.4      1.7      2.3      2.8      4.0     0     0     0     0     0
+GET /problems/:slug                    688     12.5      2.7      3.4      3.8      9.9     0     0     0     0     0
+POST /aptitude answer                 1485     27.0      5.4      6.5      7.5     22.2     0     0     0     0     0
+POST /core-cs answer                   876     15.9      5.5      6.6      7.2     10.6     0     0     0     0     0
