@@ -87,3 +87,16 @@ FROM (SELECT a.is_correct FROM apt_practice_answers a
       JOIN apt_questions q ON q.id = a.question_id JOIN apt_topics t ON t.id = q.topic_id
       JOIN apt_subjects s ON s.id = t.subject_id
       WHERE a.user_id = $1 AND a.created_at < $2 AND s.module = $3 ORDER BY a.created_at DESC LIMIT 100) x;
+
+-- name: AptAccuracyAsOfMany :many
+-- The same accuracy as AptAccuracyAsOf, for several moments in one round trip. idx is the 1-based position in the list.
+SELECT c.ord::int AS idx, x.answered, x.correct
+FROM unnest($3::timestamptz[]) WITH ORDINALITY AS c(cutoff, ord)
+CROSS JOIN LATERAL (
+  SELECT count(*)::int AS answered, (count(*) FILTER (WHERE r.is_correct))::int AS correct
+  FROM (SELECT a.is_correct FROM apt_practice_answers a
+        JOIN apt_questions q ON q.id = a.question_id JOIN apt_topics t ON t.id = q.topic_id
+        JOIN apt_subjects s ON s.id = t.subject_id
+        WHERE a.user_id = $1 AND a.created_at < c.cutoff AND s.module = $2 ORDER BY a.created_at DESC LIMIT 100) r
+) x
+ORDER BY c.ord;

@@ -40,6 +40,52 @@ func (q *Queries) AptAccuracyAsOf(ctx context.Context, arg AptAccuracyAsOfParams
 	return i, err
 }
 
+const aptAccuracyAsOfMany = `-- name: AptAccuracyAsOfMany :many
+SELECT c.ord::int AS idx, x.answered, x.correct
+FROM unnest($3::timestamptz[]) WITH ORDINALITY AS c(cutoff, ord)
+CROSS JOIN LATERAL (
+  SELECT count(*)::int AS answered, (count(*) FILTER (WHERE r.is_correct))::int AS correct
+  FROM (SELECT a.is_correct FROM apt_practice_answers a
+        JOIN apt_questions q ON q.id = a.question_id JOIN apt_topics t ON t.id = q.topic_id
+        JOIN apt_subjects s ON s.id = t.subject_id
+        WHERE a.user_id = $1 AND a.created_at < c.cutoff AND s.module = $2 ORDER BY a.created_at DESC LIMIT 100) r
+) x
+ORDER BY c.ord
+`
+
+type AptAccuracyAsOfManyParams struct {
+	UserID  uuid.UUID   `json:"user_id"`
+	Module  string      `json:"module"`
+	Column3 []time.Time `json:"column_3"`
+}
+
+type AptAccuracyAsOfManyRow struct {
+	Idx      int32 `json:"idx"`
+	Answered int32 `json:"answered"`
+	Correct  int32 `json:"correct"`
+}
+
+// The same accuracy as AptAccuracyAsOf, for several moments in one round trip. idx is the 1-based position in the list.
+func (q *Queries) AptAccuracyAsOfMany(ctx context.Context, arg AptAccuracyAsOfManyParams) ([]AptAccuracyAsOfManyRow, error) {
+	rows, err := q.db.Query(ctx, aptAccuracyAsOfMany, arg.UserID, arg.Module, arg.Column3)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AptAccuracyAsOfManyRow{}
+	for rows.Next() {
+		var i AptAccuracyAsOfManyRow
+		if err := rows.Scan(&i.Idx, &i.Answered, &i.Correct); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const aptBumpDailyPractice = `-- name: AptBumpDailyPractice :exec
 INSERT INTO daily_activity (user_id, activity_date, mcqs_answered)
 VALUES ($1, $2, 1)

@@ -395,13 +395,15 @@ func (h *Handlers) Finish(ctx context.Context, id uuid.UUID, status string) (boo
 			}
 		}
 	}
-	if err := tx.Commit(ctx); err != nil {
-		return false, err
-	}
-	if err := activity.Touch(ctx, h.Q, a.UserID, func(day time.Time) error {
-		return h.Q.AptBumpDailyExam(ctx, gen.AptBumpDailyExamParams{UserID: a.UserID, ActivityDate: day})
+	// the day's count and the streak commit with the result (durably): one commit instead of three
+	if err := activity.Touch(ctx, qt, a.UserID, func(day time.Time) error {
+		return qt.AptBumpDailyExam(ctx, gen.AptBumpDailyExamParams{UserID: a.UserID, ActivityDate: day})
 	}); err != nil {
 		log.Printf("exam activity: %v", err)
+		return false, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return false, err
 	}
 	return true, nil
 }

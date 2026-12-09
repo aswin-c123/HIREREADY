@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"hireready/api/internal/activity"
+	"hireready/api/internal/db"
 	"hireready/api/internal/db/gen"
 	"hireready/api/internal/exam"
 	"hireready/api/internal/httpx"
@@ -202,6 +203,12 @@ func (h *Handlers) Answer(c *gin.Context) {
 		return
 	}
 	defer tx.Rollback(c)
+	// A practice answer is cheap to lose (see db.RelaxDurability), and the answer, the topic counters, the day's
+	// count and the streak now commit together: one commit instead of three.
+	if err := db.RelaxDurability(c, tx); err != nil {
+		httpx.Fail(c, 500, "internal", "Could not save the answer")
+		return
+	}
 	qt := h.Q.WithTx(tx)
 	steps := []error{
 		qt.AptInsertPracticeAnswer(c, gen.AptInsertPracticeAnswerParams{UserID: uid, QuestionID: qid, ChosenIndex: int32(r.Chosen), IsCorrect: correct, TimeMs: int32(exam.ClampTimeMS(r.TimeMS))}),
@@ -215,14 +222,16 @@ func (h *Handlers) Answer(c *gin.Context) {
 			return
 		}
 	}
-	if err := tx.Commit(c); err != nil {
+	if err := activity.Touch(c, qt, uid, func(day time.Time) error {
+		return qt.AptBumpDailyPractice(c, gen.AptBumpDailyPracticeParams{UserID: uid, ActivityDate: day})
+	}); err != nil {
+		log.Printf("aptitude activity: %v", err)
 		httpx.Fail(c, 500, "internal", "Could not save the answer")
 		return
 	}
-	if err := activity.Touch(c, h.Q, uid, func(day time.Time) error {
-		return h.Q.AptBumpDailyPractice(c, gen.AptBumpDailyPracticeParams{UserID: uid, ActivityDate: day})
-	}); err != nil {
-		log.Printf("aptitude activity: %v", err)
+	if err := tx.Commit(c); err != nil {
+		httpx.Fail(c, 500, "internal", "Could not save the answer")
+		return
 	}
 	c.JSON(200, gin.H{"correct": correct, "correct_index": q.CorrectIndex, "explanation": q.Explanation})
 }

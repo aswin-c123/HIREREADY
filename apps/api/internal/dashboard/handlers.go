@@ -113,6 +113,21 @@ func (h *Handlers) Get(c *gin.Context) {
 	aptActive := acc.Answered > 0
 	csActive := csAcc.Answered > 0
 	dsaTrendActive := totals.Solved > 0
+	// one query per module for all eight weeks (it was one query per module per week)
+	cutoffs := make([]time.Time, 0, 8)
+	for i := 7; i >= 0; i-- {
+		end := thisMonday.AddDate(0, 0, -7*i+7)
+		cutoffs = append(cutoffs, time.Date(end.Year(), end.Month(), end.Day(), 0, 0, 0, 0, loc))
+	}
+	asOfRows := map[string][]gen.AptAccuracyAsOfManyRow{}
+	for _, m := range []struct {
+		active bool
+		name   string
+	}{{aptActive, "aptitude"}, {csActive, "corecs"}} {
+		if m.active {
+			asOfRows[m.name], _ = h.Q.AptAccuracyAsOfMany(c, gen.AptAccuracyAsOfManyParams{UserID: uid, Module: m.name, Column3: cutoffs})
+		}
+	}
 	trend := make([]point, 0, 8)
 	for i := 7; i >= 0; i-- {
 		end := thisMonday.AddDate(0, 0, -7*i+7) // exclusive end of that week, in UTC dates
@@ -126,7 +141,6 @@ func (h *Handlers) Get(c *gin.Context) {
 		if dsaTrendActive && totals.Total > 0 {
 			parts = append(parts, int(math.Round(100*float64(n)/float64(totals.Total))))
 		}
-		cutoff := time.Date(end.Year(), end.Month(), end.Day(), 0, 0, 0, 0, loc)
 		for _, m := range []struct {
 			active bool
 			name   string
@@ -134,9 +148,10 @@ func (h *Handlers) Get(c *gin.Context) {
 			if !m.active {
 				continue
 			}
-			asOf, _ := h.Q.AptAccuracyAsOf(c, gen.AptAccuracyAsOfParams{UserID: uid, CreatedAt: cutoff, Module: m.name})
-			if asOf.Answered > 0 {
-				parts = append(parts, ModuleScore(int(asOf.Correct), int(asOf.Answered)))
+			for _, asOf := range asOfRows[m.name] {
+				if int(asOf.Idx) == 8-i && asOf.Answered > 0 { // idx 1 is seven weeks ago, idx 8 is this week
+					parts = append(parts, ModuleScore(int(asOf.Correct), int(asOf.Answered)))
+				}
 			}
 		}
 		trend = append(trend, point{Week: thisMonday.AddDate(0, 0, -7*i).Format("2006-01-02"), Score: Readiness(parts)})

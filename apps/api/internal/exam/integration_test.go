@@ -188,6 +188,18 @@ func TestPractice(t *testing.T) {
 		t.Fatalf("score: %v", ov["score"])
 	}
 
+	// The answer, today's count and the streak are saved together (one transaction).
+	var mcqs, streak int
+	if err := e.pool.QueryRow(context.Background(), `SELECT COALESCE(sum(mcqs_answered),0) FROM daily_activity WHERE user_id=$1`, e.uid).Scan(&mcqs); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.pool.QueryRow(context.Background(), `SELECT current_streak FROM users WHERE id=$1`, e.uid).Scan(&streak); err != nil {
+		t.Fatal(err)
+	}
+	if mcqs != 2 || streak != 1 {
+		t.Fatalf("activity after two answers: mcqs %d (want 2), streak %d (want 1)", mcqs, streak)
+	}
+
 	// A new question is preferred over one already answered.
 	_, q2 := e.call("GET", "/aptitude/topics/percentages/next", nil)
 	if q2["id"] == qid {
