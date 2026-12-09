@@ -86,6 +86,35 @@ skills by name from the job.
 The same input must give the same number, and it must work with the model off. The weights are not tuned to make a high
 score easy.
 
+## Speed and load
+
+Measured numbers are in [performance.md](performance.md).
+
+### Why may a practice answer skip waiting for the disk?
+A practice answer, the topic counters, the day's count and the streak now commit in one transaction, and that transaction
+sets `synchronous_commit` off (`db.RelaxDurability`). A crash can lose the last few hundred milliseconds of practice
+answers, and nothing else. Exam saves, exam results, sign-up and passwords still wait for the disk.
+**Cost:** a small window of lost practice answers. **Why:** on a slow disk every commit waits, and one stalled flush stalls
+the writes behind it.
+
+### Why does the code runner refuse people instead of making them wait?
+The runner holds a fixed number of slots and lets a limited line wait (`RUNNER_QUEUE`). A longer line only turns into a
+90-second timeout. A quick "busy, try again in a few seconds" (a 503 with its own error code) is honest and keeps every
+other request fast.
+**Cost:** some students see "busy" at the busiest moments. **Change when:** more machines can run sandboxes.
+
+### Why is the code editor served from our own site?
+The editor library was fetched from a public CDN: a third party the workspace could not work without, and about 920 KB
+the first visit. It is now copied into `public/monaco` from a pinned version at build time.
+**Cost:** a larger download from our own server (gzip, where the CDN used brotli) and 16 MB in the image.
+
+### Why were some planned speed-ups dropped?
+Each was checked against the measurements first. Caddy compression was already on. A 30-second dashboard cache would not
+have helped (each of 200 users loads the dashboard once) and would show stale numbers; the real cost was a loop of 16
+queries, which became one. Spacing out checkpoints did not match when the stalls happened. Pre-started sandbox containers
+would weaken isolation. Running identical code only once could return a wrong cached result for code that uses random
+numbers or time.
+
 ## Problems met and how they were fixed
 
 These came from real testing. They are the most useful part to talk about.

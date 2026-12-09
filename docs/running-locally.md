@@ -53,7 +53,7 @@ Go integration tests with a fake brain: set `APT_TEST_DATABASE_URL` as below and
 
 Tests:
 
-- Go: `cd apps/api && go test ./...`
+- Go: `cd apps/api && go test ./...`. With `APT_TEST_DATABASE_URL` set, add `-p 1`: the database tests share one database and collide when packages run in parallel.
 - Aptitude integration tests need a scratch database: `APT_TEST_DATABASE_URL=postgres://.../hireready_scratch go test ./internal/exam` (it also proves Aptitude and Core CS stay apart).
   They refuse to run unless the URL contains "scratch" or "test", and are skipped when the variable is unset.
 - End to end (stack running on :3000): `cd apps/web && npx playwright test`

@@ -80,6 +80,25 @@ You need Docker, Go 1.25+, Node 24, and for the AI modules Python and Ollama. Co
 
 Database tests need a scratch database and are skipped without one.
 
+## Performance
+
+Measured on a laptop (Ryzen 5 7535HS, 15 GB, Docker Desktop), with the test load running on the same machine. The full
+report, with method and caveats, is [docs/performance.md](docs/performance.md).
+
+- 1,000 simulated users, each acting every 5 seconds: about 250 requests a second, p95 46 ms, no errors. The limit was
+  about 610 requests a second (CPU), roughly 3,000 such users.
+- A one-hour soak at 200 users: 175,000 requests, no errors, no memory growth.
+- 200 users starting an exam in the same second all succeeded; a full exam flow took about 2.2 s after the changes below.
+- The code runner is the first thing to fill up: about 2 submissions a second with 2 workers, 4 with 6. A full line now
+  answers "busy" at once instead of timing out after 90 s.
+- Interview AI on the GPU: a plan in about 9 s and a reply in 0.4 to 0.7 s. Speech to text takes about 2.5 s on the CPU.
+
+Changes made because of these tests (before and after, same laptop): saving a practice answer 10.6 ms to 5.7 ms
+(p50, mean of three runs each) by committing the answer, counters and streak together; the dashboard under a spike
+1.1 s to 0.7 s by replacing up to 16 queries with one per module; the code editor served from our own site instead of a
+public CDN. Not proven: whether the disk-stall changes remove the occasional multi-second stalls, which need a real
+server to test.
+
 ## Status and limits
 
 - **Not built:** the 1v1 coding arena, Google sign-in, verbal and logical aptitude.
