@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // copied third-party files (scripts/copy-monaco.mjs, scripts/copy-vad.mjs)
+    "public/monaco/**",
+    "public/vad/**",
   ]),
 ]);
 

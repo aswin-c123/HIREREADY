@@ -1,6 +1,6 @@
 "use client";
 
-import Editor, { type BeforeMount, type OnMount } from "@monaco-editor/react";
+import Editor, { loader, type BeforeMount, type OnMount } from "@monaco-editor/react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
@@ -9,6 +9,9 @@ import { LoadError, Loading } from "@/components/States";
 import { api, ApiError } from "@/lib/api";
 import { ago, difficultyLabel, verdictLabel } from "@/lib/format";
 import { useApi } from "@/lib/useApi";
+
+// Load the editor from our own origin (public/monaco, copied by scripts/copy-monaco.mjs), not from a public CDN.
+loader.config({ paths: { vs: "/monaco/vs" } });
 
 type Param = { name: string; type: string };
 // A function problem has name, params and returns. A design problem has a

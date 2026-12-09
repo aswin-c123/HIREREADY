@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "predev": "node scripts/copy-vad.mjs",
+    "predev": "node scripts/copy-vad.mjs && node scripts/copy-monaco.mjs",
     "dev": "next dev",
-    "prebuild": "node scripts/copy-vad.mjs",
+    "prebuild": "node scripts/copy-vad.mjs && node scripts/copy-monaco.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint"
@@ -14,6 +14,7 @@
     "@monaco-editor/react": "^4.7.0",
     "@ricky0123/vad-web": "0.0.31",
     "jose": "^6.3.0",
+    "monaco-editor": "0.55.1",
     "next": "16.5.0",
     "next-auth": "^5.0.0-beta.32",
     "onnxruntime-web": "1.22.0",

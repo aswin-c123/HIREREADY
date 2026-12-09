@@ -46,3 +46,6 @@ next-env.d.ts
 
 # browser voice detector files, copied by scripts/copy-vad.mjs
 /public/vad/
+
+# the code editor, copied by scripts/copy-monaco.mjs
+/public/monaco/
