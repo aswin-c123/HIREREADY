@@ -33,6 +33,7 @@ services:
       RUNNER_ADDR: 0.0.0.0:8090
       RUNNER_IMAGE: hireready-runner-python:3.12
       RUNNER_WORKERS: ${RUNNER_WORKERS:-3}
+      RUNNER_QUEUE: ${RUNNER_QUEUE:-24}
     volumes:
       # starts sandbox containers on the host daemon (they run with --network=none)
       - /var/run/docker.sock:/var/run/docker.sock

@@ -340,7 +340,7 @@ func (h *Handlers) Run(c *gin.Context) {
 	if len(custom) > 0 {
 		ref, err := h.Runner.Execute(c, runnerclient.Request{Mode: "run", Code: p.ReferenceSolution, Spec: p.FunctionSpec, Inputs: custom, TimeLimitMs: int(p.TimeLimitMs) * 3})
 		if err != nil || ref.Status != "ok" || len(ref.Results) != len(custom) {
-			httpx.Fail(c, 502, "runner_unavailable", "The code runner is not available right now")
+			runnerFailed(c, err)
 			return
 		}
 		for i, in := range custom {
@@ -354,7 +354,7 @@ func (h *Handlers) Run(c *gin.Context) {
 
 	v, err := h.judge(c, p, r.Code, cases, true)
 	if err != nil {
-		httpx.Fail(c, 502, "runner_unavailable", "The code runner is not available right now")
+		runnerFailed(c, err)
 		return
 	}
 	_ = h.Q.MarkAttempted(c, gen.MarkAttemptedParams{UserID: httpx.UserID(c), ProblemID: p.ID, LastCode: r.Code})
@@ -384,7 +384,7 @@ func (h *Handlers) Submit(c *gin.Context) {
 	}
 	v, err := h.judge(c, p, r.Code, cases, false)
 	if err != nil {
-		httpx.Fail(c, 502, "runner_unavailable", "The code runner is not available right now")
+		runnerFailed(c, err)
 		return
 	}
 
@@ -614,4 +614,15 @@ func paramNames(spec Spec) string {
 		names[i] = p.Name
 	}
 	return strings.Join(names, ", ")
+}
+
+// runnerFailed answers a failed runner call. A full waiting line is a short, retryable 503 with its own code;
+// anything else is the usual 502.
+func runnerFailed(c *gin.Context, err error) {
+	if errors.Is(err, runnerclient.ErrBusy) {
+		c.Header("Retry-After", "5")
+		httpx.Fail(c, 503, "runner_busy", "Lots of people are running code right now. Try again in a few seconds.")
+		return
+	}
+	httpx.Fail(c, 502, "runner_unavailable", "The code runner is not available right now")
 }

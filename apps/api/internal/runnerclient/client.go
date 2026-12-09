@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -38,6 +39,9 @@ type CaseResult struct {
 	Stdout string          `json:"stdout,omitempty"`
 }
 
+// ErrBusy means the runner's waiting line is full. It is not a failure: trying again in a few seconds works.
+var ErrBusy = errors.New("runner busy")
+
 type Response struct {
 	Status  string            `json:"status"` // ok | compile_error | timeout | memory | internal
 	Error   string            `json:"error,omitempty"`
@@ -61,6 +65,9 @@ func (c *Client) Execute(ctx context.Context, req Request) (Response, error) {
 		return Response{}, fmt.Errorf("runner unreachable: %w", err)
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusServiceUnavailable {
+		return Response{}, ErrBusy
+	}
 	if resp.StatusCode != http.StatusOK {
 		return Response{}, fmt.Errorf("runner returned %d", resp.StatusCode)
 	}

@@ -78,7 +78,9 @@ on the server, and run `deploy/deploy.sh` again.
 ## Limits worth knowing
 
 - Run and Submit share a budget of 15 per minute per user.
-- The runner executes 3 solutions at a time (`RUNNER_WORKERS` in `.env`); the rest queue.
+- The runner executes 3 solutions at a time (`RUNNER_WORKERS` in `.env`). Up to 24 more wait their turn (`RUNNER_QUEUE`); beyond
+  that the API answers 503 "runner_busy" at once and the page asks the student to try again in a few seconds. Measured speed on
+  a laptop: about 2 solutions a second with 2 workers (`docs/performance.md`).
 - Oracle may stop an Always Free instance it considers idle. Idle means that over 7 days its
   95th-percentile CPU, network and (on Ampere) memory use all stay under 20%. A site used by a few
   people easily looks idle. A stopped instance can be started again from the console, and its disk

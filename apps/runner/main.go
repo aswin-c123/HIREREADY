@@ -20,8 +20,10 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"runtime"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/joho/godotenv"
@@ -48,9 +50,35 @@ type Result struct {
 }
 
 type server struct {
-	image   string
-	slots   chan struct{}
-	maxCode int
+	image    string
+	slots    chan struct{}
+	maxCode  int
+	maxQueue int          // how many requests may wait for a slot; more are refused at once with 503 "busy"
+	waiting  atomic.Int32 // requests waiting for a slot right now
+}
+
+var errBusy = errors.New("runner busy")
+
+// acquire takes a slot. If none is free it waits behind at most maxQueue others, so a long line of
+// submissions answers "busy" in milliseconds instead of holding people for up to the client's 90 s timeout.
+// The caller releases with <-s.slots.
+func (s *server) acquire(ctx context.Context) error {
+	select {
+	case s.slots <- struct{}{}:
+		return nil
+	default:
+	}
+	if int(s.waiting.Add(1)) > s.maxQueue {
+		s.waiting.Add(-1)
+		return errBusy
+	}
+	defer s.waiting.Add(-1)
+	select {
+	case s.slots <- struct{}{}:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 const (
@@ -65,16 +93,22 @@ func main() {
 	if strings.HasPrefix(addr, ":") {
 		addr = "127.0.0.1" + addr // dev default: loopback only
 	}
-	workers, _ := strconv.Atoi(env("RUNNER_WORKERS", "2"))
-	if workers < 1 {
-		workers = 1
+	// Default: one slot per 3 CPU threads, between 2 and 8. Each sandbox is limited to half a CPU, and the API and
+	// database need room too. On the 12-thread dev laptop this is 4. Set RUNNER_WORKERS to choose.
+	workers := min(8, max(2, runtime.NumCPU()/3))
+	if v, err := strconv.Atoi(os.Getenv("RUNNER_WORKERS")); err == nil {
+		workers = max(1, v)
 	}
-	s := &server{image: env("RUNNER_IMAGE", "hireready-runner-python:3.12"), slots: make(chan struct{}, workers), maxCode: 64 << 10}
+	queue := workers * 8 // about 7 s of waiting at 2 submissions a second; set RUNNER_QUEUE to change it
+	if v, err := strconv.Atoi(os.Getenv("RUNNER_QUEUE")); err == nil {
+		queue = max(0, v)
+	}
+	s := &server{image: env("RUNNER_IMAGE", "hireready-runner-python:3.12"), slots: make(chan struct{}, workers), maxCode: 64 << 10, maxQueue: queue}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, map[string]string{"status": "ok"}) })
 	mux.HandleFunc("POST /execute", s.execute)
-	log.Printf("runner listening on %s (image %s, %d workers)", addr, s.image, workers)
+	log.Printf("runner listening on %s (image %s, %d workers, queue %d)", addr, s.image, workers, queue)
 	srv := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 	log.Fatal(srv.ListenAndServe())
 }
@@ -101,12 +135,15 @@ func (s *server) execute(w http.ResponseWriter, r *http.Request) {
 		req.TimeLimitMs = 1000
 	}
 
-	select {
-	case s.slots <- struct{}{}:
-		defer func() { <-s.slots }()
-	case <-r.Context().Done():
+	switch err := s.acquire(r.Context()); {
+	case errors.Is(err, errBusy):
+		w.Header().Set("Retry-After", "5")
+		writeJSON(w, 503, map[string]string{"error": "busy"})
+		return
+	case err != nil:
 		return
 	}
+	defer func() { <-s.slots }()
 	writeJSON(w, 200, s.run(r.Context(), req))
 }
 
